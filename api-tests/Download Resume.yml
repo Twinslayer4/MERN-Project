@@ -1,7 +1,7 @@
 info:
   name: Download Resume
   type: http
-  seq: 22
+  seq: 38
 
 http:
   method: GET

@@ -1,7 +1,7 @@
 info:
   name: List Applications (bad filter)
   type: http
-  seq: 11
+  seq: 20
 
 http:
   method: GET

@@ -11,14 +11,17 @@ function LoginPage() {
   const [login, setLogin] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
+  const [needsVerification, setNeedsVerification] = useState(false)
   const [loading, setLoading] = useState(false)
 
   const handleSubmit = async (
     event: React.FormEvent<HTMLFormElement>
   ) => {
     event.preventDefault()
+    if (loading) return
 
     setError('')
+    setNeedsVerification(false)
     setLoading(true)
 
     try {
@@ -34,7 +37,13 @@ function LoginPage() {
       )
 
       if (!result.ok) {
-        navigate('/login-error')
+        if (result.status === 403 && result.code === 'EMAIL_NOT_VERIFIED') {
+          setNeedsVerification(true)
+        } else if (result.status === 401) {
+          navigate('/login-error')
+        } else {
+          setError(result.error ?? 'Unable to sign in. Please try again.')
+        }
         return
       }
 
@@ -123,8 +132,17 @@ function LoginPage() {
                 Forgot password?
               </Link>
 
+              {needsVerification && (
+                <div className="recovery-error" role="alert">
+                  <p>Your email has not been verified. Please verify your email before signing in.</p>
+                  <Link to="/check-email" className="recovery-secondary-link">
+                    Resend verification email
+                  </Link>
+                </div>
+              )}
+
               {error && (
-                <div className="alert alert-danger">
+                <div className="alert alert-danger" role="alert">
                   {error}
                 </div>
               )}

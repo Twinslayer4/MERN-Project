@@ -1,0 +1,32 @@
+info:
+  name: Get Interview
+  type: http
+  seq: 32
+
+http:
+  method: GET
+  url: "{{baseURL}}/api/interviews/{{interviewId}}"
+  auth:
+    type: bearer
+    token: "{{token}}"
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("responds 200 OK", function () {
+          expect(res.getStatus()).to.equal(200);
+        });
+
+        test("returns the requested interview", function () {
+          expect(res.getBody()._id).to.equal(bru.getVar("interviewId"));
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+docs: Fetches one interview by id.

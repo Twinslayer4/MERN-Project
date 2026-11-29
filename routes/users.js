@@ -6,6 +6,7 @@ const apps = require('../controllers/applicationsController');
 const validateObjectId = require('../middleware/validateObjectId');
 const { requireAuth, requireSelf } = require('../middleware/auth');
 const { requireSelfOrAdmin } = require('../middleware/requireSelfOrAdmin');
+const interviews = require('../controllers/interviewsController');
 
 const router = express.Router();
 
@@ -29,5 +30,11 @@ router
   .route('/:userId/resumes')
   .get(requireAuth, requireSelf, resumes.listResumes)
   .post(requireAuth, requireSelf, uploadResume, resumes.createResume);
+
+// GET lists the user's interviews; POST schedules one (owner only for both)
+router
+  .route('/:userId/interviews')
+  .get(requireAuth, requireSelf, interviews.listInterviews)
+  .post(requireAuth, requireSelf, interviews.createInterview);
 
 module.exports = router;

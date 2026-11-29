@@ -1,8 +1,8 @@
 import { buildPath } from './buildPath'
 
 // Enable only after the backend team confirms these API contracts.
-export const emailVerificationEnabled = false
-export const passwordRecoveryEnabled = false
+export const emailVerificationEnabled = true
+export const passwordRecoveryEnabled = true
 
 export const verificationUnavailable = 'Email verification is not available yet.'
 export const recoveryUnavailable = 'Password recovery is not available yet.'

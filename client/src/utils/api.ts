@@ -6,6 +6,7 @@ export interface ApiResult<T> {
   status: number
   data: T
   error?: string
+  code?: string
 }
 
 export async function apiFetch<T>(
@@ -52,6 +53,7 @@ export async function apiFetch<T>(
     ok: response.ok,
     status: response.status,
     data,
+    code: !response.ok && typeof data?.code === 'string' ? data.code : undefined,
     error:
       response.ok
         ? undefined

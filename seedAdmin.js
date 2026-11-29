@@ -14,7 +14,8 @@ const url = process.env.MONGODB_URI || 'mongodb://localhost:27017/CardsDB';
         login: 'admin',
         password: process.env.ADMIN_PASSWORD,
         email: 'admin@example.com',
-        role: 'admin'
+        role: 'admin',
+        emailVerified: true
       });
       console.log('Admin created');
     }

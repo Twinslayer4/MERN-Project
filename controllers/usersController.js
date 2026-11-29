@@ -1,18 +1,31 @@
 const { User } = require('../models');
-const { createToken } = require('../middleware/auth');
+const { generateToken, TTL } = require('../utils/tokens');
+const { sendVerificationEmail } = require('../utils/email');
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // POST /api/users
 exports.createUser = async (req, res, next) => {
   try {
-    const { firstName = '', lastName = '', login, password, email = '' } = req.body || {};
+    const { firstName = '', lastName = '', login, password, email: rawEmail } = req.body || {};
 
     if (!login || !password) {
       return res.status(400).json({ error: 'login and password are required' });
     }
 
+    const email = typeof rawEmail === 'string' ? rawEmail.trim().toLowerCase() : '';
+    if (!email || email.length > 254 || !EMAIL_PATTERN.test(email)) {
+      return res.status(400).json({ error: 'A valid email is required' });
+    }
+
     if (await User.exists({ login: String(login) })) {
       return res.status(409).json({ error: 'A user with that login already exists' });
     }
+    if (await User.exists({ email })) {
+      return res.status(409).json({ error: 'An account with that email already exists' });
+    }
+
+    const { token: verifyToken, hash } = generateToken();
 
     // role is intentionally not read from the request body: letting clients
     // choose their own role would let anyone register as an admin.
@@ -22,15 +35,25 @@ exports.createUser = async (req, res, next) => {
       lastName: String(lastName),
       login: String(login),
       password: String(password),
-      email: String(email),
-      role: 'user'
+      email,
+      role: 'user',
+      emailVerified: false,
+      verificationTokenHash: hash,
+      verificationExpires: new Date(Date.now() + TTL.verify)
     });
 
-    // A new user is logged in right away, so the response includes a token.
-    res
-      .status(201)
-      .location(`/api/users/${user._id}`)
-      .json({ message: 'User registered successfully', token: createToken(user), user });
+    // If sending fails the account still exists; the user can use resend-verification
+    sendVerificationEmail(user, verifyToken).catch((err) =>
+      console.error('Verification email failed:', err.message)
+    );
+
+    // No login token here any more: the user must verify their email first.
+    res.status(201).location(`/api/users/${user._id}`).json({
+      message: 'Account created. Check your email to verify your address before logging in.',
+      user,
+      // DEV ONLY, for Bruno. NEVER set EXPOSE_EMAIL_TOKENS on the droplet.
+      ...(process.env.EXPOSE_EMAIL_TOKENS === 'true' && { devVerificationToken: verifyToken })
+    });
   } catch (err) {
     next(err);
   }

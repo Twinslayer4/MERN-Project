@@ -1,0 +1,28 @@
+info:
+  name: Delete Interview
+  type: http
+  seq: 36
+
+http:
+  method: DELETE
+  url: "{{baseURL}}/api/interviews/{{interviewId}}"
+  auth:
+    type: bearer
+    token: "{{token}}"
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("responds 204 No Content", function () {
+          expect(res.getStatus()).to.equal(204);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+docs: Deletes the interview. Sending Get Interview afterward should return 404.

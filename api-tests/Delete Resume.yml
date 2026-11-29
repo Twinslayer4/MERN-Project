@@ -1,7 +1,7 @@
 info:
   name: Delete Resume
   type: http
-  seq: 23
+  seq: 39
 
 http:
   method: DELETE
