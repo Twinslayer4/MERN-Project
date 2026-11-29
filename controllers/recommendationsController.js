@@ -1,12 +1,13 @@
 const fs = require('fs/promises');
 const path = require('path');
 const { PDFParse } = require('pdf-parse');
-const { Resume } = require('../models');
+const { Resume, Recommendation } = require('../models');
 const { generateRecommendations } = require('../services/geminiService');
 
 const UPLOAD_DIR = process.env.UPLOAD_DIR ||
   path.join(__dirname, '..', 'uploads', 'resumes');
 
+// POST /api/recommendations/analyze
 exports.analyzeResume = async (req, res, next) => {
   let parser;
 
@@ -54,10 +55,26 @@ exports.analyzeResume = async (req, res, next) => {
       });
     }
 
-    // Generate AI recommendations
+    // Generate Gemini Ai recommendations
     const recommendations = await generateRecommendations(
       resumeText,
       jobDescription
+    );
+
+    //Saves Recommendations to database 
+    await Recommendation.findOneAndUpdate(
+    {
+        userID: req.userId,
+        resumeId: resume._id
+    },
+    {
+        recommendations
+    },
+    {
+        upsert: true,
+        new: true,
+        runValidators: true
+    }
     );
 
     res.status(200).json({
@@ -80,5 +97,27 @@ exports.analyzeResume = async (req, res, next) => {
     if (parser) {
       await parser.destroy().catch(() => {});
     }
+  }
+};
+
+// GET /api/recommendations/:resumeId
+exports.getRecommendations = async (req, res, next) => {
+  try {
+    const { resumeId } = req.params;
+
+    const recommendation = await Recommendation.findOne({
+      userID: req.userId,
+      resumeId
+    });
+
+    if (!recommendation) {
+      return res.status(404).json({
+        error: 'No recommendations found for this resume'
+      });
+    }
+
+    res.status(200).json(recommendation);
+  } catch (err) {
+    next(err);
   }
 };
