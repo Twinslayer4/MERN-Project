@@ -34,6 +34,24 @@ const applicationSchema = new mongoose.Schema(
             type: String,
             default: '',
             trim: true
+        },
+
+        jobUrl: {
+            type: String,
+            default: '',
+            trim: true
+        },
+
+        jobDescription: {
+            type: String,
+            default: '',
+            trim: true
+        },
+
+        location: {
+            type: String,
+            default: '',
+            trim: true
         }
     },
     {

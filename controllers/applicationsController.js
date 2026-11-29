@@ -3,19 +3,40 @@ const { isAdmin } = require('../middleware/requireSelfOrAdmin');
 
 // Reads allowed statuses from model, so they're defined in one place.
 const STATUSES = Application.schema.path('status').enumValues;
-const MAX_LEN = { jobTitle: 200, company: 200, notes: 2000 };
+const MAX_LEN = {
+  jobTitle: 200,
+  company: 200,
+  notes: 2000,
+  jobUrl: 2048,
+  jobDescription: 10000,
+  location: 500
+};
 
 // Whitelist and validate the request body. Returns { fields } or { error }.
 function pickFields(body = {}) {
   const fields = {};
 
-  for (const key of ['jobTitle', 'company', 'notes']) {
+  for (const key of ['jobTitle', 'company', 'notes',
+    'jobUrl', 'jobDescription', 'location']) {
     if (body[key] === undefined) continue;
     if (typeof body[key] !== 'string') return { error: `${key} must be a string` };
     const value = body[key].trim();
-    if (key !== 'notes' && value === '') return { error: `${key} cannot be empty` };
+    if ((key === 'jobTitle' || key === 'company') && value === '') {
+      return { error: `${key} cannot be empty` };
+    }
     if (value.length > MAX_LEN[key]) {
       return { error: `${key} must be at most ${MAX_LEN[key]} characters` };
+    }
+    if (key === 'jobUrl' && value !== '') {
+      try {
+        const url = new URL(value);
+
+        if (!['http:', 'https:'].includes(url.protocol)) {
+          return { error: 'Invalid job posting URL' };
+        }
+      } catch {
+        return { error: 'Invalid job posting URL' };
+      }
     }
     fields[key] = value;
   }

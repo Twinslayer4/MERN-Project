@@ -82,8 +82,17 @@ function AppShell() {
             }
           >
             Alerts
-            <span className="sidebar-badge">Alerts</span>
           </NavLink>
+          {session?.user.role === 'admin' && (
+            <NavLink
+              to="/admin"
+              className={({ isActive }) =>
+                isActive ? 'sidebar-link active' : 'sidebar-link'
+              }
+            >
+              Admin
+            </NavLink>
+          )}
         </nav>
 
         <div className="sidebar-footer">

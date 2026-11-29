@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { getSession } from '../utils/session'
 import { apiFetch } from '../utils/api'
 import '../styles/applications.css'
+import '../styles/applicationManagement.css'
 
 interface Application {
   id: string
@@ -20,7 +21,20 @@ interface ApiApplication {
   status: string
   dateApplied: string
   notes: string
+  jobUrl?: string
+  jobDescription?: string
+  location?: string
 }
+
+interface ImportedJob {
+  jobTitle: string
+  company: string
+  description: string
+  location?: string
+}
+
+type SortOrder = 'newest' | 'oldest' | 'company-asc' | 'company-desc' | 'status'
+const STATUS_ORDER = ['applied', 'interviewing', 'offer', 'rejected']
 
 function ApplicationsPage() {
   const navigate = useNavigate()
@@ -31,6 +45,12 @@ function ApplicationsPage() {
   const [status, setStatus] = useState('applied')
   const [filter, setFilter] = useState('all')
   const [search, setSearch] = useState('')
+  const [sortOrder, setSortOrder] = useState<SortOrder>('newest')
+  const [jobUrl, setJobUrl] = useState('')
+  const [importing, setImporting] = useState(false)
+  const [importError, setImportError] = useState('')
+  const [importedJob, setImportedJob] = useState<ImportedJob | null>(null)
+  const [savingApplication, setSavingApplication] = useState(false)
   const [showAddForm, setShowAddForm] = useState(false)
 
   const [editingId, setEditingId] = useState<string | null>(null)
@@ -72,52 +92,89 @@ function ApplicationsPage() {
     loadApplications()
   }, [])
 
+  const handleImportJob = async () => {
+    setImportError('')
+    setImportedJob(null)
+    const url = jobUrl.trim()
+    if (!url || importing || savingApplication) return
+
+    try {
+      const parsedUrl = new URL(url)
+      if (!['http:', 'https:'].includes(parsedUrl.protocol)) {
+        setImportError('Please enter a valid job posting URL')
+        return
+      }
+    } catch {
+      setImportError('Please enter a valid job posting URL')
+      return
+    }
+
+    setImporting(true)
+    try {
+      const result = await apiFetch<ImportedJob>('/api/lookup/job', {
+        method: 'POST',
+        body: { url },
+      })
+      if (!result.ok) {
+        setImportError(result.error ?? 'Failed to import job posting')
+        return
+      }
+      if (result.data.company) setCompany(result.data.company)
+      if (result.data.jobTitle) setRole(result.data.jobTitle)
+      setImportedJob(result.data)
+    } catch {
+      setImportError('Could not import the job posting')
+    } finally {
+      setImporting(false)
+    }
+  }
+
   const handleAddApplication = async (
     event: React.FormEvent<HTMLFormElement>
   ) => {
     event.preventDefault()
+    if (!session || importing || savingApplication) return
+    setImportError('')
+    setSavingApplication(true)
 
-    if (!session) {
-      return
-    }
-
-    const result = await apiFetch<ApiApplication>(
-      `/api/users/${session.user._id}/applications`,
-      {
-        method: 'POST',
-        body: {
-          company,
-          jobTitle: role,
-          status,
-        },
-      }
-    )
-
-    if (!result.ok) {
-      console.error(
-        'Failed to create application:',
-        result.error
+    try {
+      const result = await apiFetch<ApiApplication>(
+        `/api/users/${session.user._id}/applications`,
+        {
+          method: 'POST',
+          body: {
+            company: company.trim(),
+            jobTitle: role.trim(),
+            status,
+            jobUrl: jobUrl.trim(),
+            jobDescription: importedJob?.description ?? '',
+            location: importedJob?.location ?? '',
+          },
+        }
       )
-      return
+      if (!result.ok) {
+        setImportError(result.error ?? 'Failed to save application')
+        return
+      }
+      const savedApplication: Application = {
+        id: result.data._id,
+        company: result.data.company,
+        role: result.data.jobTitle,
+        status: result.data.status,
+        dateApplied: result.data.dateApplied,
+      }
+      setApplications((current) => [savedApplication, ...current])
+      setCompany('')
+      setRole('')
+      setStatus('applied')
+      setJobUrl('')
+      setImportedJob(null)
+      setShowAddForm(false)
+    } catch {
+      setImportError('Could not save the application. Please try again.')
+    } finally {
+      setSavingApplication(false)
     }
-
-    const savedApplication: Application = {
-      id: result.data._id,
-      company: result.data.company,
-      role: result.data.jobTitle,
-      status: result.data.status,
-      dateApplied: result.data.dateApplied,
-    }
-
-    setApplications((currentApplications) => [
-      savedApplication,
-      ...currentApplications,
-    ])
-
-    setCompany('')
-    setRole('')
-    setStatus('applied')
-    setShowAddForm(false)
   }
 
   const handleStatusChange = async (
@@ -232,7 +289,7 @@ function ApplicationsPage() {
         filter === 'all' ||
         application.status === filter
 
-      const searchTerm = search.toLowerCase()
+      const searchTerm = search.trim().toLowerCase()
 
       const matchesSearch =
         application.company
@@ -244,7 +301,23 @@ function ApplicationsPage() {
 
       return matchesStatus && matchesSearch
     }
-  )
+  ).sort((a, b) => {
+    const dateDifference = new Date(b.dateApplied).getTime() -
+      new Date(a.dateApplied).getTime()
+
+    switch (sortOrder) {
+      case 'oldest':
+        return -dateDifference
+      case 'company-asc':
+        return a.company.localeCompare(b.company, 'en', { sensitivity: 'base' }) || dateDifference
+      case 'company-desc':
+        return b.company.localeCompare(a.company, 'en', { sensitivity: 'base' }) || dateDifference
+      case 'status':
+        return STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status) || dateDifference
+      default:
+        return dateDifference
+    }
+  })
 
   const interviewingApplications = applications.filter(
     (application) => application.status === 'interviewing'
@@ -259,6 +332,7 @@ function ApplicationsPage() {
       month: 'short',
       day: 'numeric',
       year: 'numeric',
+      timeZone: 'UTC',
     })
   }
 
@@ -281,9 +355,8 @@ function ApplicationsPage() {
         <button
           type="button"
           className="applications-add-button"
-          onClick={() =>
-            setShowAddForm((current) => !current)
-          }
+          disabled={importing || savingApplication}
+          onClick={() => setShowAddForm((current) => !current)}
         >
           {showAddForm ? 'Close' : '+ Add application'}
         </button>
@@ -299,6 +372,47 @@ function ApplicationsPage() {
 
               <h2>Add an application</h2>
             </div>
+          </div>
+
+          <div className="job-import-section">
+            <div className="applications-field">
+              <label htmlFor="job-url">Job posting URL (optional)</label>
+              <div className="job-import-row">
+                <input
+                  id="job-url"
+                  type="url"
+                  placeholder="Paste a link to a job posting..."
+                  value={jobUrl}
+                  disabled={importing || savingApplication}
+                  onChange={(event) => {
+                    setJobUrl(event.target.value)
+                    setImportedJob(null)
+                    setImportError('')
+                  }}
+                />
+                <button
+                  type="button"
+                  className="job-import-button"
+                  onClick={handleImportJob}
+                  disabled={importing || savingApplication || !jobUrl.trim()}
+                >
+                  {importing ? 'Importing...' : 'Import'}
+                </button>
+              </div>
+              <p className="job-import-hint">
+                Import job information automatically or enter your application details manually below.
+              </p>
+            </div>
+            {importError && <p className="job-import-error" role="alert">{importError}</p>}
+            {importedJob && (
+              <div className="job-import-preview">
+                <p className="job-import-success">Job information retrieved. Review the details before saving.</p>
+                <p className="job-import-location">Location: {importedJob.location || 'Not available from importer'}</p>
+                <h3>Job description preview</h3>
+                <div className="job-import-description">{importedJob.description || 'No job description could be retrieved.'}</div>
+                <p className="job-import-hint">The imported job description and location will be saved with this application when available.</p>
+              </div>
+            )}
           </div>
 
           <form
@@ -372,8 +486,9 @@ function ApplicationsPage() {
             <button
               type="submit"
               className="applications-save-button"
+              disabled={importing || savingApplication}
             >
-              Save application
+              {savingApplication ? 'Saving...' : 'Save application'}
             </button>
           </form>
         </section>
@@ -424,6 +539,15 @@ function ApplicationsPage() {
           Offers
           <span>{offerApplications}</span>
         </button>
+
+        <button
+          type="button"
+          className={filter === 'rejected' ? 'active' : ''}
+          onClick={() => setFilter('rejected')}
+        >
+          Rejected
+          <span>{applications.filter((application) => application.status === 'rejected').length}</span>
+        </button>
       </section>
 
       <div className="applications-toolbar">
@@ -432,6 +556,7 @@ function ApplicationsPage() {
 
           <input
             type="search"
+            aria-label="Search applications by company or job title"
             placeholder="Search company or role..."
             value={search}
             onChange={(event) =>
@@ -440,12 +565,33 @@ function ApplicationsPage() {
           />
         </div>
 
-        <span className="applications-result-count">
-          {filteredApplications.length}{' '}
-          {filteredApplications.length === 1
-            ? 'application'
-            : 'applications'}
-        </span>
+        <div className="application-management-list-controls">
+          <div className="application-management-sort">
+            <label htmlFor="application-sort">Sort by</label>
+            <select
+              id="application-sort"
+              value={sortOrder}
+              onChange={(event) => setSortOrder(event.target.value as SortOrder)}
+            >
+              <option value="newest">Newest first</option>
+              <option value="oldest">Oldest first</option>
+              <option value="company-asc">Company (A–Z)</option>
+              <option value="company-desc">Company (Z–A)</option>
+              <option value="status">Status</option>
+            </select>
+          </div>
+          <span className="applications-result-count" aria-live="polite">
+            {filteredApplications.length}{' '}
+            {filteredApplications.length === 1 ? 'application' : 'applications'}
+          </span>
+          {(search || filter !== 'all' || sortOrder !== 'newest') && (
+            <button type="button" className="application-management-clear" onClick={() => {
+              setSearch('')
+              setFilter('all')
+              setSortOrder('newest')
+            }}>Reset</button>
+          )}
+        </div>
       </div>
 
       <section className="applications-list">
