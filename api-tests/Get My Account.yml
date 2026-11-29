@@ -1,7 +1,7 @@
 info:
   name: Get My Account
   type: http
-  seq: 4
+  seq: 13
 
 http:
   method: GET
@@ -34,6 +34,6 @@ settings:
   timeout: 0
   followRedirects: true
   maxRedirects: 5
+  forwardAuthorizationHeader: true
 
-docs: |-
-  A protected route: needs the token saved by Login.
+docs: "A protected route: needs the token saved by Login."

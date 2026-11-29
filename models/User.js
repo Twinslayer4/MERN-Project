@@ -33,12 +33,33 @@ const userSchema = new mongoose.Schema(
     email: {
       type: String,
       default: '',
-      trim: true
+      trim: true,
+      lowercase: true
     },
     role: {
       type: String,
       default: 'user',
       trim: true
+    },
+    emailVerified: {
+      type: Boolean, 
+      default: false 
+    },
+    verificationTokenHash: {
+      type: String, 
+      select: false 
+    },
+    verificationExpires: { 
+      type: Date, 
+      select: false 
+    },
+    resetTokenHash: { 
+      type: String, 
+      select: false 
+    },
+    resetExpires: { 
+      type: Date, 
+      select: false 
     }
   },
   {
@@ -60,11 +81,15 @@ userSchema.methods.checkPassword = function (candidate) {
   return bcrypt.compare(candidate, this.password);
 };
 
-// Remove the password hash whenever a user document is sent as JSON
+// Remove the password hash and secrets whenever a user document is sent as JSON
 // (for example, the document returned by User.create()).
 userSchema.set('toJSON', {
   transform: (doc, ret) => {
     delete ret.password;
+    delete ret.verificationTokenHash;
+    delete ret.verificationExpires;
+    delete ret.resetTokenHash;
+    delete ret.resetExpires;
     return ret;
   }
 });

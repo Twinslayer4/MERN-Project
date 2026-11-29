@@ -1,0 +1,40 @@
+info:
+  name: Register (duplicate email)
+  type: http
+  seq: 12
+
+http:
+  method: POST
+  url: "{{baseURL}}/api/users"
+  body:
+    type: json
+    data: |-
+      {
+        "firstName": "Dup",
+        "lastName": "Student",
+        "login": "dup-{{newLogin}}",
+        "password": "Passw0rd!",
+        "email": "{{newEmail}}"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("responds 409 Conflict", function () {
+          expect(res.getStatus()).to.equal(409);
+        });
+
+        test("says the email is taken", function () {
+          expect(res.getBody().error).to.include("email");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: A second account with an already-used email is refused. Run before re-running Register.

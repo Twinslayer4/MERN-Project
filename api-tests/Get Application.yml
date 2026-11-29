@@ -1,7 +1,7 @@
 info:
   name: Get Application
   type: http
-  seq: 12
+  seq: 21
 
 http:
   method: GET

@@ -1,7 +1,7 @@
 info:
   name: List Resumes
   type: http
-  seq: 21
+  seq: 30
 
 http:
   method: GET

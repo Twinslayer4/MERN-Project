@@ -14,7 +14,7 @@ http:
         "lastName": "Student",
         "login": "{{newLogin}}",
         "password": "{{newPassword}}",
-        "email": "student@example.com"
+        "email": "{{newEmail}}"
       }
   auth: inherit
 
@@ -25,6 +25,11 @@ runtime:
         // Registering the same login twice returns 409, so make each run unique
         bru.setVar("newLogin", `student${Date.now()}`);
         bru.setVar("newPassword", "Passw0rd!");
+        bru.setVar("newEmail", `${bru.getVar("newLogin")}@example.com`);
+    - type: after-response
+      code: |-
+        // Only present when EXPOSE_EMAIL_TOKENS=true on the local API
+        bru.setVar("verifyToken", res.getBody().devVerificationToken);    
     - type: tests
       code: |-
         const body = res.getBody();
@@ -33,17 +38,26 @@ runtime:
           expect(res.getStatus()).to.equal(201);
         });
 
-        test("returns a token and the new user", function () {
-          expect(body.token).to.be.a("string");
-          expect(body.user.login).to.equal(bru.getVar("newLogin"));
+        test("does NOT return a login token", function () {
+          expect(body).to.not.have.property("token");
         });
 
-        test("never returns the password", function () {
+        test("returns the new user, unverified", function () {
+          expect(body.user.login).to.equal(bru.getVar("newLogin"));
+          expect(body.user.emailVerified).to.equal(false);
+        });
+
+        test("never returns the password or token fields", function () {
           expect(body.user).to.not.have.property("password");
+          expect(body.user).to.not.have.property("verificationTokenHash");
         });
 
         test("ignores any role sent by the client", function () {
           expect(body.user.role).to.equal("user");
+        });
+
+        test("returns the dev verification token (needs EXPOSE_EMAIL_TOKENS=true)", function () {
+          expect(body.devVerificationToken).to.be.a("string");
         });
 
 settings:

@@ -21,6 +21,15 @@ exports.login = async (req, res, next) => {
       return res.status(401).json({ error: 'Invalid login or password' });
     }
 
+    // Checked AFTER the password, so unverified status isn't revealed to
+    // someone who doesn't know the password.
+    if (!user.emailVerified) {
+      return res.status(403).json({
+        error: 'Please verify your email before logging in',
+        code: 'EMAIL_NOT_VERIFIED'
+      });
+    }
+
     res.status(200).json({ token: createToken(user), user });
   } catch (err) {
     next(err);
