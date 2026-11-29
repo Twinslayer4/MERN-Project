@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { apiFetch } from '../utils/api'
-import type { Session } from '../utils/session'
+import { emailVerificationEnabled } from '../utils/accountRecovery'
 import '../styles/auth.css'
 
 function RegisterPage() {
@@ -25,7 +25,7 @@ function RegisterPage() {
     setLoading(true)
 
     try {
-      const result = await apiFetch<Session>(
+      const result = await apiFetch<unknown>(
         '/api/users',
         {
           method: 'POST',
@@ -44,9 +44,11 @@ function RegisterPage() {
         return
       }
 
-      console.log('Registered:', result.data)
-
-      navigate('/login')
+      if (emailVerificationEnabled) {
+        navigate('/check-email', { state: { email: email.trim() } })
+      } else {
+        navigate('/login')
+      }
     } catch (error) {
       console.error(error)
       setError('Unable to connect to the server')

@@ -337,3 +337,128 @@
     grid-template-columns: 1fr;
   }
 }
+
+.calendar-day-empty {
+  background: #f0f0ea;
+}
+
+.calendar-day-today {
+  background: #f0f5e4;
+}
+
+.calendar-day-today .calendar-day-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #17251f;
+  color: #fff;
+}
+
+/* Interview management */
+
+.calendar-schedule-actions {
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid #dcded7;
+}
+
+.calendar-form-buttons {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.calendar-schedule-actions .calendar-delete-button {
+  border: 1px solid #d9b6b6;
+  background: transparent;
+  color: #a34c4c;
+}
+
+.calendar-schedule-actions .calendar-delete-button:hover {
+  background: #f8eaea;
+}
+
+.calendar-schedule-actions .calendar-cancel-button {
+  border: 1px solid #d4d8d1;
+  background: transparent;
+  color: #65716b;
+}
+
+.calendar-schedule-actions .calendar-cancel-button:hover {
+  background: #eeeee8;
+}
+
+.calendar-schedule-actions button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+
+/* Upcoming interview cards */
+
+.upcoming-interview-card {
+  width: 100%;
+  align-items: center;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.upcoming-interview-card:hover {
+  background: #f0f5e4;
+  border-color: #87956b;
+}
+
+.upcoming-content {
+  flex: 1;
+}
+
+.upcoming-company {
+  display: block;
+  margin: 4px 0 2px;
+  color: #17251f;
+  font-size: 14px;
+}
+
+.upcoming-role {
+  display: block;
+  color: #7c8680;
+  font-size: 11px;
+}
+
+.upcoming-edit-icon {
+  margin-left: auto;
+  color: #65716b;
+  font-size: 18px;
+}
+
+
+/* Empty calendar state */
+
+.calendar-empty-state {
+  padding: 24px 16px;
+  border: 1px dashed #d4d8d1;
+  border-radius: 12px;
+  background: #faf9f5;
+  text-align: center;
+}
+
+.calendar-empty-state h3 {
+  margin: 0 0 8px;
+  color: #17251f;
+  font-size: 14px;
+}
+
+.calendar-empty-state p {
+  margin: 0;
+  color: #78847e;
+  font-size: 12px;
+  line-height: 1.6;
+}

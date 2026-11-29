@@ -550,3 +550,103 @@
     grid-template-columns: 1fr;
   }
 }
+
+.details-job-link {
+  color: #42604a;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.details-job-link:hover {
+  text-decoration: underline;
+}
+
+.job-description-source {
+  margin: 0 0 16px;
+  color: #78847e;
+  font-size: 13px;
+}
+
+.description-error {
+  color: #964646;
+  font-size: 13px;
+}
+
+.description-saved {
+  color: #42724b;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.details-tab-actions button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.details-overview-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.details-overview-heading h2 {
+  margin: 0;
+}
+
+.details-edit-button,
+.details-cancel-button {
+  padding: 8px 12px;
+  border: 1px solid #d4d8d1;
+  border-radius: 8px;
+  background: transparent;
+  color: #4e5b54;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.details-edit-input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  margin-top: 4px;
+  padding: 10px 12px;
+  border: 1px solid #d4d8d1;
+  border-radius: 8px;
+  background: #fff;
+  color: #17251f;
+  font: inherit;
+  font-size: 13px;
+}
+
+.details-edit-input:focus {
+  outline: none;
+  border-color: #87956b;
+}
+
+.details-edit-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid #dcded7;
+}
+
+.details-save-button {
+  padding: 9px 14px;
+  border: 0;
+  border-radius: 8px;
+  background: #17251f;
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.details-edit-actions button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

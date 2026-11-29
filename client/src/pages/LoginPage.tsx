@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { apiFetch } from '../utils/api'
 import { saveSession, type Session } from '../utils/session'
 import '../styles/auth.css'
+import '../styles/accountRecovery.css'
 
 function LoginPage() {
   const navigate = useNavigate()
@@ -38,8 +39,6 @@ function LoginPage() {
       }
 
       saveSession(result.data)
-
-      console.log('Logged in:', result.data)
 
       navigate('/dashboard')
     } catch (error) {
@@ -120,6 +119,10 @@ function LoginPage() {
                 />
               </div>
 
+              <Link to="/forgot-password" className="auth-forgot-link">
+                Forgot password?
+              </Link>
+
               {error && (
                 <div className="alert alert-danger">
                   {error}
@@ -146,6 +149,9 @@ function LoginPage() {
                 <Link to="/register">
                   Create one
                 </Link>
+              </p>
+              <p className="auth-register-link">
+                <Link to="/check-email">Need to verify your email?</Link>
               </p>
             </form>
 

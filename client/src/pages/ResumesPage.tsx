@@ -1,44 +1,200 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { apiFetch, apiFetchBlob } from '../utils/api'
+import { getSession } from '../utils/session'
 import '../styles/resumes.css'
 
 interface ResumeFile {
-  id: number
-  file: File
+  _id: string
+  userID: string
+  originalName: string
+  size: number
+  uploadedAt: string
 }
 
 function ResumesPage() {
-  const [resumes, setResumes] = useState<ResumeFile[]>([])
+  const userId = getSession()?.user._id
 
-  const handleResumeUpload = (
+  const [resumes, setResumes] = useState<ResumeFile[]>([])
+  const [loading, setLoading] = useState(true)
+  const [uploading, setUploading] = useState(false)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    const loadResumes = async () => {
+      if (!userId) {
+        setLoading(false)
+        return
+      }
+
+      try {
+        const result = await apiFetch<ResumeFile[]>(
+          `/api/users/${userId}/resumes`
+        )
+
+        if (!result.ok) {
+          setError(result.error ?? 'Failed to load resumes')
+          return
+        }
+
+        setResumes(result.data)
+      } catch {
+        setError('Could not connect to the server')
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    loadResumes()
+  }, [userId])
+
+  const handleResumeUpload = async (
     event: React.ChangeEvent<HTMLInputElement>
   ) => {
-    const files = event.target.files
+    const file = event.target.files?.[0]
 
-    if (!files) {
+    event.target.value = ''
+    setError('')
+
+    if (!file || !userId || uploading) {
       return
     }
 
-    const uploadedResumes = Array.from(files).map(
-      (file) => ({
-        id: Date.now() + Math.random(),
-        file,
-      })
-    )
+    if (!file.name.toLowerCase().endsWith('.pdf')) {
+      setError('Only PDF files are allowed')
+      return
+    }
 
-    setResumes((current) => [
-      ...current,
-      ...uploadedResumes,
-    ])
+    if (file.size > 5 * 1024 * 1024) {
+      setError('Resume cannot exceed 5 MB')
+      return
+    }
 
-    event.target.value = ''
+    if (resumes.length >= 5) {
+      setError('You can upload a maximum of 5 resumes')
+      return
+    }
+
+    const formData = new FormData()
+    formData.append('resume', file)
+
+    setUploading(true)
+
+    try {
+      const result = await apiFetch<ResumeFile>(
+        `/api/users/${userId}/resumes`,
+        {
+          method: 'POST',
+          body: formData,
+        }
+      )
+
+      if (!result.ok) {
+        setError(result.error ?? 'Failed to upload resume')
+        return
+      }
+
+      setResumes((current) => [
+        result.data,
+        ...current,
+      ])
+    } catch {
+      setError('Could not connect to the server')
+    } finally {
+      setUploading(false)
+    }
   }
 
-  const handleRemoveResume = (resumeId: number) => {
-    setResumes((current) =>
-      current.filter(
-        (resume) => resume.id !== resumeId
+    const handleRemoveResume = async (resumeId: string) => {
+    if (!window.confirm('Delete this resume?')) {
+      return
+    }
+
+    setError('')
+
+    try {
+      const result = await apiFetch(
+        `/api/resumes/${resumeId}`,
+        {
+          method: 'DELETE',
+        }
       )
-    )
+
+      if (!result.ok) {
+        setError(result.error ?? 'Failed to delete resume')
+        return
+      }
+
+      setResumes((current) =>
+        current.filter(
+          (resume) => resume._id !== resumeId
+        )
+      )
+    } catch {
+      setError('Could not connect to the server')
+    }
+  }
+
+  const handleViewResume = async (resumeId: string) => {
+    setError('')
+
+    const preview = window.open('', '_blank')
+
+    if (!preview) {
+      setError('Please allow pop-ups to view your resume')
+      return
+    }
+
+    preview.opener = null
+
+    try {
+      const blob = await apiFetchBlob(
+        `/api/resumes/${resumeId}/file`
+      )
+
+      const url = URL.createObjectURL(blob)
+
+      preview.location.href = url
+
+      setTimeout(() => URL.revokeObjectURL(url), 60000)
+    } catch (err) {
+      preview.close()
+
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Failed to view resume'
+      )
+    }
+  }
+
+  const handleDownloadResume = async (
+    resume: ResumeFile
+  ) => {
+    setError('')
+
+    try {
+      const blob = await apiFetchBlob(
+        `/api/resumes/${resume._id}/file`
+      )
+
+      const url = URL.createObjectURL(blob)
+
+      const link = document.createElement('a')
+      link.href = url
+      link.download = resume.originalName
+
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+
+      setTimeout(() => URL.revokeObjectURL(url), 60000)
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Failed to download resume'
+      )
+    }
   }
 
   return (
@@ -58,6 +214,12 @@ function ResumesPage() {
           </p>
         </div>
       </header>
+
+      {error && (
+        <p className="resume-error" role="alert">
+          {error}
+        </p>
+      )}
 
       <section className="resumes-summary">
 
@@ -89,15 +251,30 @@ function ResumesPage() {
             <h2>Resume library</h2>
           </div>
 
-          <span>
-            {resumes.length}{' '}
-            {resumes.length === 1
-              ? 'document'
-              : 'documents'}
-          </span>
+          <div className="resume-library-controls">
+            <span>{resumes.length} / 5 resumes</span>
+
+            {!loading && resumes.length > 0 && resumes.length < 5 && (
+              <label className="resumes-empty-upload">
+                {uploading ? 'Uploading...' : '+ Upload resume'}
+
+                <input
+                  type="file"
+                  accept=".pdf"
+                  hidden
+                  disabled={uploading}
+                  onChange={handleResumeUpload}
+                />
+              </label>
+            )}
+          </div>
         </div>
 
-        {resumes.length === 0 ? (
+        {loading ? (
+          <div className="resumes-empty">
+            <p>Loading resumes...</p>
+          </div>
+        ) : resumes.length === 0 ? (
           <div className="resumes-empty">
 
             <div className="resumes-empty-icon">
@@ -112,18 +289,19 @@ function ResumesPage() {
             </p>
 
             <label className="resumes-empty-upload">
-              Upload your first resume
+              {uploading ? 'Uploading...' : 'Upload your first resume'}
 
               <input
                 type="file"
-                accept=".pdf,.doc,.docx"
+                accept=".pdf"
                 hidden
+                disabled={uploading}
                 onChange={handleResumeUpload}
               />
             </label>
 
             <span>
-              PDF, DOC, or DOCX
+              PDF only · Maximum 5 MB
             </span>
 
           </div>
@@ -133,7 +311,7 @@ function ResumesPage() {
             {resumes.map((resume) => (
               <article
                 className="resume-library-card"
-                key={resume.id}
+                key={resume._id}
               >
 
                 <div className="resume-card-icon">
@@ -145,12 +323,12 @@ function ResumesPage() {
                   <div className="resume-card-heading">
                     <div>
                       <h3>
-                        {resume.file.name}
+                        {resume.originalName}
                       </h3>
 
                       <p>
                         {(
-                          resume.file.size / 1024
+                          resume.size / 1024
                         ).toFixed(0)}{' '}
                         KB
                       </p>
@@ -180,26 +358,24 @@ function ResumesPage() {
 
                   <div className="resume-card-actions">
 
-                    <button type="button">
+                    <button
+                      type="button"
+                      onClick={() => handleViewResume(resume._id)}
+                    >
                       View
                     </button>
 
-                    <label>
-                      Replace
-
-                      <input
-                        type="file"
-                        accept=".pdf,.doc,.docx"
-                        hidden
-                      />
-                    </label>
+                    <button
+                      type="button"
+                      onClick={() => handleDownloadResume(resume)}
+                    >
+                      Download
+                    </button>
 
                     <button
                       type="button"
                       className="resume-remove-button"
-                      onClick={() =>
-                        handleRemoveResume(resume.id)
-                      }
+                      onClick={() => handleRemoveResume(resume._id)}
                     >
                       Remove
                     </button>

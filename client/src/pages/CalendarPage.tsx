@@ -11,7 +11,16 @@ interface CalendarEvent {
 }
 
 function CalendarPage() {
-  const [currentMonth] = useState('November 2026')
+  const [currentMonth, setCurrentMonth] = useState(() => {
+    const today = new Date()
+
+    return new Date(
+      today.getFullYear(),
+      today.getMonth(),
+      1
+    )
+  })
+
   const [showScheduleForm, setShowScheduleForm] = useState(false)
 
   const [newInterview, setNewInterview] = useState({
@@ -22,38 +31,161 @@ function CalendarPage() {
     time: '',
   })
 
-  const [events, setEvents] = useState<CalendarEvent[]>([
-    {
-      id: 1,
-      company: 'Microsoft',
-      role: 'Software Engineering Intern',
-      type: 'Technical interview',
-      date: '2026-11-18',
-      time: '2:00 PM',
-    },
-    {
-      id: 2,
-      company: 'NVIDIA',
-      role: 'Software Engineer Intern',
-      type: 'Recruiter screen',
-      date: '2026-11-20',
-      time: '11:30 AM',
-    },
-  ])
+  const [events, setEvents] =
+    useState<CalendarEvent[]>([])
+
+  const [editingInterviewId, setEditingInterviewId] =
+    useState<number | null>(null)
+
+  const year = currentMonth.getFullYear()
+  const month = currentMonth.getMonth()
+
+  const firstDayOfMonth = new Date(
+    year, month, 1
+  ).getDay()
+
+  const daysInMonth = new Date(
+    year, month + 1, 0
+  ).getDate()
+
+  const totalCells =
+    Math.ceil((firstDayOfMonth + daysInMonth) / 7) * 7
 
   const days = Array.from(
-    { length: 30 },
-    (_, index) => index + 1
+    { length: totalCells },
+    (_, index) => {
+      const day = index - firstDayOfMonth + 1
+
+      return day >= 1 && day <= daysInMonth
+        ? day
+        : null
+    }
   )
+
+  const monthLabel = currentMonth.toLocaleDateString(
+    'en-US',
+    {
+      month: 'long',
+      year: 'numeric',
+    }
+  )
+
+  const today = new Date()
+
+  const isToday = (day: number) => {
+    return (
+      day === today.getDate() &&
+      month === today.getMonth() &&
+      year === today.getFullYear()
+    )
+  }
 
   const getEventsForDay = (day: number) => {
     return events.filter((event) => {
-      const eventDay = new Date(
+      const eventDate = new Date(
         `${event.date}T12:00:00`
-      ).getDate()
+      )
 
-      return eventDay === day
+      return (
+        eventDate.getDate() === day &&
+        eventDate.getMonth() === month &&
+        eventDate.getFullYear() === year
+      )
     })
+  }
+
+  const handlePreviousMonth = () => {
+    setCurrentMonth((current) =>
+      new Date(
+        current.getFullYear(),
+        current.getMonth() - 1,
+        1
+      )
+    )
+  }
+
+  const handleNextMonth = () => {
+    setCurrentMonth((current) =>
+      new Date(
+        current.getFullYear(),
+        current.getMonth() + 1,
+        1
+      )
+    )
+  }
+
+  const handleToday = () => {
+    const today = new Date()
+
+    setCurrentMonth(
+      new Date(
+        today.getFullYear(),
+        today.getMonth(),
+        1
+      )
+    )
+  }
+
+  const formatInterviewTime = (time: string) => {
+    const [hours, minutes] = time.split(':').map(Number)
+
+    const date = new Date()
+    date.setHours(hours, minutes, 0, 0)
+
+    return date.toLocaleTimeString('en-US', {
+      hour: 'numeric',
+      minute: '2-digit',
+    })
+  }
+
+  const handleEditInterview = (event: CalendarEvent) => {
+    setEditingInterviewId(event.id)
+
+    setNewInterview({
+      company: event.company,
+      role: event.role,
+      type: event.type,
+      date: event.date,
+      time: event.time,
+    })
+
+    setShowScheduleForm(true)
+  }
+
+  const handleCloseScheduleForm = () => {
+    setEditingInterviewId(null)
+
+    setNewInterview({
+      company: '',
+      role: '',
+      type: 'Technical interview',
+      date: '',
+      time: '',
+    })
+
+    setShowScheduleForm(false)
+  }
+
+  const handleDeleteInterview = () => {
+    if (editingInterviewId === null) {
+      return
+    }
+
+    const confirmed = window.confirm(
+      'Are you sure you want to delete this interview?'
+    )
+
+    if (!confirmed) {
+      return
+    }
+
+    setEvents((current) =>
+      current.filter(
+        (event) => event.id !== editingInterviewId
+      )
+    )
+
+    handleCloseScheduleForm()
   }
   
   const handleScheduleInterview = () => {
@@ -66,45 +198,61 @@ function CalendarPage() {
       return
     }
 
-    const [hours, minutes] = newInterview.time
-      .split(':')
-      .map(Number)
-
-    const time = new Date()
-    time.setHours(hours, minutes)
-
-    const formattedTime = time.toLocaleTimeString(
-      'en-US',
-      {
-        hour: 'numeric',
-        minute: '2-digit',
-      }
-    )
-
     const interview: CalendarEvent = {
-      id: Date.now(),
+      id: editingInterviewId ?? Date.now(),
       company: newInterview.company.trim(),
       role: newInterview.role.trim(),
       type: newInterview.type,
       date: newInterview.date,
-      time: formattedTime,
+      time: newInterview.time,
     }
 
-    setEvents((current) => [
-      ...current,
-      interview,
-    ])
+    if (editingInterviewId !== null) {
+      setEvents((current) =>
+        current.map((event) =>
+          event.id === editingInterviewId
+            ? interview
+            : event
+        )
+      )
+    } else {
+      setEvents((current) => [
+        ...current,
+        interview,
+      ])
+    }
 
-    setNewInterview({
-      company: '',
-      role: '',
-      type: 'Technical interview',
-      date: '',
-      time: '',
-    })
+    const interviewDate = new Date(
+      `${interview.date}T12:00:00`
+    )
 
-    setShowScheduleForm(false)
+    setCurrentMonth(
+      new Date(
+        interviewDate.getFullYear(),
+        interviewDate.getMonth(),
+        1
+      )
+    )
+
+    handleCloseScheduleForm()
   }
+  
+  const getInterviewTimestamp = (
+    event: CalendarEvent
+  ) => {
+    return new Date(
+      `${event.date}T${event.time}:00`
+    ).getTime()
+  }
+
+  const upcomingInterviews = events
+    .filter((event) =>
+      getInterviewTimestamp(event) >= Date.now()
+    )
+    .sort((a, b) =>
+      getInterviewTimestamp(a) -
+      getInterviewTimestamp(b)
+    )
 
   return (
     <div className="calendar-page">
@@ -122,17 +270,16 @@ function CalendarPage() {
           </p>
         </div>
 
-        <button
-          type="button"
-          className="calendar-add-button"
-          onClick={() =>
-            setShowScheduleForm((current) => !current)
-          }
-        >
-          {showScheduleForm
-            ? 'Cancel'
-            : '+ Schedule interview'}
-        </button>
+        {!showScheduleForm && (
+          <button
+            type="button"
+            className="calendar-add-button"
+            onClick={() => setShowScheduleForm(true)}
+          >
+            + Schedule interview
+          </button>
+        )}
+
       </header>
 
       {showScheduleForm && (
@@ -141,10 +288,16 @@ function CalendarPage() {
           <div className="calendar-schedule-heading">
             <div>
               <p className="calendar-eyebrow">
-                New interview
+                {editingInterviewId !== null
+                  ? 'Manage interview'
+                  : 'New interview'}
               </p>
 
-              <h2>Schedule interview</h2>
+              <h2>
+                {editingInterviewId !== null
+                  ? 'Edit interview'
+                  : 'Schedule interview'}
+              </h2>
             </div>
           </div>
 
@@ -250,12 +403,42 @@ function CalendarPage() {
           </div>
 
           <div className="calendar-schedule-actions">
-            <button
-              type="button"
-              onClick={handleScheduleInterview}
-            >
-              Add to calendar
-            </button>
+
+            {editingInterviewId !== null && (
+              <button
+                type="button"
+                className="calendar-delete-button"
+                onClick={handleDeleteInterview}
+              >
+                Delete interview
+              </button>
+            )}
+
+            <div className="calendar-form-buttons">
+              <button
+                type="button"
+                className="calendar-cancel-button"
+                onClick={handleCloseScheduleForm}
+              >
+                Cancel
+              </button>
+
+              <button
+                type="button"
+                onClick={handleScheduleInterview}
+                disabled={
+                  !newInterview.company.trim() ||
+                  !newInterview.role.trim() ||
+                  !newInterview.date ||
+                  !newInterview.time
+                }
+              >
+                {editingInterviewId !== null
+                  ? 'Save changes'
+                  : 'Add to calendar'}
+              </button>
+            </div>
+
           </div>
 
         </section>
@@ -267,18 +450,29 @@ function CalendarPage() {
 
           <div className="calendar-toolbar">
             <div>
-              <button type="button">
+              <button
+                type="button"
+                aria-label="Previous month"
+                onClick={handlePreviousMonth}
+              >
                 ←
               </button>
 
-              <button type="button">
+              <button
+                type="button"
+                aria-label="Next month"
+                onClick={handleNextMonth}
+              >
                 →
               </button>
             </div>
 
-            <h2>{currentMonth}</h2>
+            <h2>{monthLabel}</h2>
 
-            <button type="button">
+            <button
+              type="button"
+              onClick={handleToday}
+            >
               Today
             </button>
           </div>
@@ -295,12 +489,23 @@ function CalendarPage() {
 
           <div className="calendar-grid">
 
-            {days.map((day) => {
+            {days.map((day, index) => {
+              if (day === null) {
+                return (
+                  <div
+                    className="calendar-day calendar-day-empty"
+                    key={`empty-${index}`}
+                  />
+                )
+              }
+
               const dayEvents = getEventsForDay(day)
 
               return (
                 <div
-                  className="calendar-day"
+                  className={`calendar-day ${
+                    isToday(day) ? 'calendar-day-today' : ''
+                  }`}
                   key={day}
                 >
                   <span className="calendar-day-number">
@@ -313,13 +518,14 @@ function CalendarPage() {
                         type="button"
                         className="calendar-event"
                         key={event.id}
+                        onClick={() => handleEditInterview(event)}
                       >
                         <strong>
                           {event.company}
                         </strong>
 
                         <span>
-                          {event.time}
+                          {formatInterviewTime(event.time)}
                         </span>
                       </button>
                     ))}
@@ -344,12 +550,26 @@ function CalendarPage() {
 
           <div className="upcoming-interview-list">
 
-            {events.map((event) => (
-              <article
+            {upcomingInterviews.length === 0 && (
+              <div className="calendar-empty-state">
+                <h3>No upcoming interviews</h3>
+
+                <p>
+                  Schedule an interview to keep track
+                  of your upcoming opportunities.
+                </p>
+              </div>
+            )}
+
+            {upcomingInterviews.map((event) => (
+              <button
+                type="button"
                 className="upcoming-interview-card"
                 key={event.id}
+                onClick={() => handleEditInterview(event)}
+                aria-label={`Edit interview with ${event.company}`}
               >
-                <div className="upcoming-date">
+                <span className="upcoming-date">
                   <strong>
                     {new Date(
                       `${event.date}T12:00:00`
@@ -357,42 +577,55 @@ function CalendarPage() {
                   </strong>
 
                   <span>
-                    Nov
+                    {new Date(
+                      `${event.date}T12:00:00`
+                    ).toLocaleDateString('en-US', {
+                      month: 'short',
+                    })}
                   </span>
-                </div>
+                </span>
 
-                <div className="upcoming-content">
+                <span className="upcoming-content">
                   <span className="upcoming-type">
                     {event.type}
                   </span>
 
-                  <h3>
+                  <strong className="upcoming-company">
                     {event.company}
-                  </h3>
+                  </strong>
 
-                  <p>
+                  <span className="upcoming-role">
                     {event.role}
-                  </p>
+                  </span>
 
                   <span className="upcoming-time">
-                    {event.time}
+                    {formatInterviewTime(event.time)}
                   </span>
-                </div>
-              </article>
+                </span>
+
+                <span
+                  className="upcoming-edit-icon"
+                  aria-hidden="true"
+                >
+                  ✎
+                </span>
+
+              </button>
             ))}
 
           </div>
 
           <div className="calendar-integration-note">
             <p className="calendar-eyebrow">
-              Connected feature
+              Calendar storage
             </p>
 
-            <h3>Interview reminders</h3>
+            <h3>Temporary schedule</h3>
 
             <p>
-              Saved interviews will eventually generate
-              reminders and automatically appear here.
+              Scheduled interviews are currently temporary.
+              They will not be retained after refreshing
+              or leaving this page.
             </p>
           </div>
 

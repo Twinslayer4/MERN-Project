@@ -211,6 +211,21 @@
   white-space: nowrap;
 }
 
+.application-company-link {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: #17251f;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: left;
+}
+
+.application-company-link:hover {
+  text-decoration: underline;
+}
+
 .application-role,
 .application-date {
   color: #69746e;
@@ -321,19 +336,99 @@
     align-items: flex-start;
     flex-direction: column;
   }
+}
 
-  .application-company-link {
-    border: 0;
-    padding: 0;
-    background: transparent;
-    color: #17251f;
-    font: inherit;
-    font-weight: 700;
-    cursor: pointer;
-    text-align: left;
-  }
+.job-import-section {
+  margin-bottom: 24px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid #dcded7;
+}
 
-  .application-company-link:hover {
-    text-decoration: underline;
+.job-import-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.job-import-row input {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+}
+
+.job-import-button {
+  min-height: 42px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 9px;
+  background: #17251f;
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.job-import-button:disabled,
+.applications-save-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.job-import-hint {
+  margin: 4px 0 0;
+  color: #78847e;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.job-import-error {
+  margin: 12px 0 0;
+  padding: 12px;
+  border: 1px solid #e4c5c5;
+  border-radius: 9px;
+  background: #fdf1f1;
+  color: #964646;
+  font-size: 13px;
+}
+
+.job-import-preview {
+  margin-top: 18px;
+  padding: 18px;
+  border: 1px solid #dcded7;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.job-import-success {
+  margin: 0 0 12px;
+  color: #42724b;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.job-import-location {
+  color: #65716b;
+  font-size: 13px;
+}
+
+.job-import-preview h3 {
+  margin: 14px 0 8px;
+  color: #17251f;
+  font-size: 15px;
+}
+
+.job-import-description {
+  max-height: 240px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: #65716b;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+@media (max-width: 600px) {
+  .job-import-row {
+    flex-direction: column;
+    align-items: stretch;
   }
 }
