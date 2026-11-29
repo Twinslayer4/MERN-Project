@@ -1,0 +1,44 @@
+info:
+  name: Update Interview
+  type: http
+  seq: 33
+
+http:
+  method: PATCH
+  url: "{{baseURL}}/api/interviews/{{interviewId}}"
+  body:
+    type: json
+    data: |-
+      {
+        "time": "09:15",
+        "type": "Final interview"
+      }
+  auth:
+    type: bearer
+    token: "{{token}}"
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        const body = res.getBody();
+
+        test("responds 200 OK", function () {
+          expect(res.getStatus()).to.equal(200);
+        });
+
+        test("changes only the fields that were sent", function () {
+          expect(body.time).to.equal("09:15");
+          expect(body.type).to.equal("Final interview");
+          expect(body.company).to.equal("Acme");
+          expect(body.date).to.equal("2026-12-03");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+docs: Edits part of an interview. Fields that are not sent stay as they were.

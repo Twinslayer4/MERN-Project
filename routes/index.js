@@ -13,5 +13,6 @@ router.use('/users', require('./users'));
 router.use('/applications', require('./applications'));
 router.use('/admin', require('./admin'));
 router.use('/resumes', require('./resumes'));
+router.use('/interviews', require('./interviews'));
 
 module.exports = router;
