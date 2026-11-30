@@ -1,10 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { apiFetch } from '../utils/api'
 import { normalizeJobDescription } from '../utils/jobDescription'
+import { listInterviews, saveInterview, type Interview } from '../utils/interviews'
+import { getSession } from '../utils/session'
 import '../styles/applicationDetails.css'
 import CompanyInsights from '../components/CompanyInsights'
 import ApplicationNotes from '../components/ApplicationNotes'
+import ResumeRecommendations from '../components/ResumeRecommendations'
 
 interface ApiApplication {
   _id: string
@@ -21,15 +24,21 @@ interface ApiApplication {
 
 function ApplicationDetailsPage() {
   const { id } = useParams()
+  const userId = getSession()?.user._id
   const navigate = useNavigate()
 
   const [application, setApplication] = useState<ApiApplication | null>(null)
   const [activeTab, setActiveTab] = useState('overview')
-  const [resumeFile, setResumeFile] = useState<File | null>(null)
   const [interviewDate, setInterviewDate] = useState('')
   const [interviewTime, setInterviewTime] = useState('')
-  const [interviewType, setInterviewType] = useState('technical')
+  const [interviewType, setInterviewType] = useState('Technical interview')
   const [interviewNotes, setInterviewNotes] = useState('')
+  const [interviews, setInterviews] = useState<Interview[]>([])
+  const [interviewError, setInterviewError] = useState('')
+  const [interviewNotice, setInterviewNotice] = useState('')
+  const [savingInterview, setSavingInterview] = useState(false)
+  const interviewPending = useRef(false)
+  const interviewRevision = useRef(0)
   const [jobDescription, setJobDescription] = useState('')
   const [savingDescription, setSavingDescription] = useState(false)
   const [descriptionError, setDescriptionError] = useState('')
@@ -69,12 +78,52 @@ function ApplicationDetailsPage() {
     loadApplication()
   }, [id])
 
+  useEffect(() => {
+    if (!userId || activeTab !== 'interviews') return
+    let current = true
+    const startedAt = interviewRevision.current
+    listInterviews(userId).then(items => {
+      if (current) setInterviews(existing => {
+        if (startedAt === interviewRevision.current) return items
+        const byId = new Map(items.map(item => [item._id, item]))
+        existing.forEach(item => { if (!byId.has(item._id)) byId.set(item._id, item) })
+        return [...byId.values()]
+      })
+    }).catch((error: Error) => { if (current) setInterviewError(error.message) })
+    return () => { current = false }
+  }, [userId, activeTab])
+
   if (!application) {
     return (
       <div className="application-details-page">
         Loading application...
       </div>
     )
+  }
+
+  const handleSaveInterview = async () => {
+    if (!userId || userId !== application.userID || !interviewDate || !interviewTime || interviewPending.current) return
+    interviewPending.current = true
+    setSavingInterview(true)
+    setInterviewError('')
+    setInterviewNotice('')
+    try {
+      const event = await saveInterview(userId, {
+        company: application.company, role: application.jobTitle, type: interviewType, date: interviewDate,
+        time: interviewTime, notes: interviewNotes, applicationId: application._id,
+      })
+      interviewRevision.current += 1
+      setInterviews(current => [...current.filter(item => item._id !== event._id), event])
+      setInterviewDate('')
+      setInterviewTime('')
+      setInterviewNotes('')
+      setInterviewNotice('Interview saved to your calendar.')
+    } catch (error) {
+      setInterviewError(error instanceof Error ? error.message : 'Could not save the interview.')
+    } finally {
+      interviewPending.current = false
+      setSavingInterview(false)
+    }
   }
 
   const formattedDate = new Date(
@@ -88,22 +137,6 @@ function ApplicationDetailsPage() {
 
   const formatStatus = (status: string) => {
     return status.charAt(0).toUpperCase() + status.slice(1)
-  }
-
-  const handleResumeUpload = (
-    event: React.ChangeEvent<HTMLInputElement>
-    ) => {
-      const file = event.target.files?.[0]
-
-      if (!file) {
-          return
-      }
-
-      setResumeFile(file)
-    }
-
-  const handleRemoveResume = () => {
-    setResumeFile(null)
   }
 
   const handleSaveJobDescription = async () => {
@@ -517,28 +550,14 @@ function ApplicationDetailsPage() {
                 : 'Check application progress'}
             </h3>
 
-            <p>
-              Nextstep recommendations will appear
-              here as more application data is added.
-            </p>
           </section>
 
-          <section className="details-side-card">
-            <p className="details-eyebrow">
-              Resume
-            </p>
-
-            <h3>No Resume Attached</h3>
-
-            <p>
-              Attach the resume used for this
-              application.
-            </p>
-
-            <button type="button">
-              Upload Resume
-            </button>
-          </section>
+          {userId === application.userID && <section className="details-side-card">
+            <p className="details-eyebrow">Resume</p>
+            <h3>Resume recommendations</h3>
+            <p>Compare a saved resume with this job description.</p>
+            <button type="button" onClick={() => setActiveTab('resume')}>Choose a resume</button>
+          </section>}
 
         </aside>
 
@@ -622,108 +641,10 @@ function ApplicationDetailsPage() {
         </section>
       )}
 
-      {activeTab === 'resume' && (
-        <section className="details-section details-tab-section">
-            <div className="details-tab-heading">
-            <div>
-                <p className="details-eyebrow">
-                Documents
-                </p>
-
-                <h2>Resume</h2>
-
-                <p>
-                Attach the resume you used for this application.
-                Later, Nextstep can compare it with the job
-                description and provide tailored suggestions.
-                </p>
-            </div>
-            </div>
-
-            {!resumeFile ? (
-            <div className="resume-upload-area">
-                <div className="resume-upload-icon">
-                ↑
-                </div>
-
-                <h3>No resume attached</h3>
-
-                <p>
-                Upload the resume used for this application.
-                </p>
-
-                <label className="resume-upload-button">
-                Upload Resume
-
-                <input
-                    type="file"
-                    accept=".pdf,.doc,.docx"
-                    onChange={handleResumeUpload}
-                    className="visually-hidden"
-                />
-                </label>
-
-                <span className="resume-file-types">
-                PDF, DOC, or DOCX
-                </span>
-            </div>
-            ) : (
-            <div className="resume-file-card">
-                <div className="resume-file-icon">
-                PDF
-                </div>
-
-                <div className="resume-file-info">
-                <strong>{resumeFile.name}</strong>
-
-                <span>
-                    {(resumeFile.size / 1024).toFixed(0)} KB
-                </span>
-                </div>
-
-                <div className="resume-file-actions">
-                <label>
-                    Replace
-
-                    <input
-                    type="file"
-                    accept=".pdf,.doc,.docx"
-                    onChange={handleResumeUpload}
-                    className="visually-hidden"
-                    />
-                </label>
-
-                <button
-                    type="button"
-                    onClick={handleRemoveResume}
-                >
-                    Remove
-                </button>
-                </div>
-            </div>
-            )}
-
-            <div className="resume-analysis-panel">
-            <div>
-                <p className="details-eyebrow">
-                Resume analysis
-                </p>
-
-                <h3>Tailored feedback</h3>
-
-                <p>
-                Once resume analysis is connected, this section
-                can show match score, missing skills, and ways to
-                improve your resume for this company.
-                </p>
-            </div>
-
-            <span className="coming-soon-badge">
-                Coming soon
-            </span>
-            </div>
-        </section>
-        )}
+      {activeTab === 'resume' && userId === application.userID && (
+        <ResumeRecommendations key={application._id} userId={userId} applicationId={application._id}
+          descriptionSaved={Boolean(application.jobDescription?.trim())} />
+      )}
 
         {activeTab === 'interviews' && (
             <section className="details-section details-tab-section">
@@ -737,8 +658,7 @@ function ApplicationDetailsPage() {
 
                     <p>
                     Keep interview details connected to this application.
-                    Scheduled interviews will eventually appear in your
-                    calendar and notifications.
+                    Scheduled interviews appear in your calendar.
                     </p>
                 </div>
                 </div>
@@ -787,23 +707,23 @@ function ApplicationDetailsPage() {
                         setInterviewType(event.target.value)
                     }
                     >
-                    <option value="recruiter">
+                    <option>
                         Recruiter screen
                     </option>
 
-                    <option value="technical">
+                    <option>
                         Technical interview
                     </option>
 
-                    <option value="behavioral">
+                    <option>
                         Behavioral interview
                     </option>
 
-                    <option value="onsite">
+                    <option>
                         On-site interview
                     </option>
 
-                    <option value="final">
+                    <option>
                         Final interview
                     </option>
                     </select>
@@ -819,6 +739,7 @@ function ApplicationDetailsPage() {
                 <textarea
                     id="interview-notes"
                     rows={7}
+                    maxLength={2000}
                     placeholder="Topics to review, interviewer names, links, questions to ask..."
                     value={interviewNotes}
                     onChange={(event) =>
@@ -828,30 +749,18 @@ function ApplicationDetailsPage() {
                 </div>
 
                 <div className="details-tab-actions">
-                <button type="button">
-                    Save interview
+                <button type="button" onClick={handleSaveInterview}
+                  disabled={savingInterview || !interviewDate || !interviewTime || userId !== application.userID}>
+                    {savingInterview ? 'Saving…' : 'Save interview'}
                 </button>
                 </div>
 
-                <div className="interview-integration-panel">
-                <div>
-                    <p className="details-eyebrow">
-                    Connected features
-                    </p>
-
-                    <h3>Calendar & reminders</h3>
-
-                    <p>
-                    Once interview scheduling is connected to the backend,
-                    saved interviews can automatically appear in your
-                    Calendar and generate upcoming-interview alerts.
-                    </p>
-                </div>
-
-                <span className="coming-soon-badge">
-                    Coming soon
-                </span>
-                </div>
+                {interviewError && <p role="alert">{interviewError}</p>}
+                {interviewNotice && <p role="status">{interviewNotice}</p>}
+                {interviews.filter(event => event.applicationId === application._id).map(event => (
+                  <p key={event._id}>{event.type} · {event.date} · {event.time}</p>
+                ))}
+                <button type="button" onClick={() => navigate('/calendar')}>View calendar</button>
             </section>
         )}
     </div>

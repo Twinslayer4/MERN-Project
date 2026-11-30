@@ -9,7 +9,7 @@ const MAX_RESUMES = 5;
 
 // Strip any path and control characters from the user's file name
 const cleanName = (name = '') =>
-  path.basename(name).replace(/[\x00-\x1f\x7f]/g, '').slice(0, 200) || 'resume.pdf';
+  path.posix.basename(name.replace(/\\/g, '/')).replace(/[\x00-\x1f\x7f]/g, '').slice(0, 200) || 'resume.pdf';
 
 // Loads a resume and checks the caller owns it; sends the error itself and returns null if not
 async function loadResume(req, res) {
@@ -47,7 +47,7 @@ exports.createResume = async (req, res, next) => {
 
     const resume = await Resume.create({
       userID: req.userId,
-      originalName: cleanName(req.file.originalname),
+      originalName: cleanName(typeof req.body.originalName === 'string' ? req.body.originalName : req.file.originalname),
       storedName,
       size: req.file.size
     });
@@ -76,9 +76,12 @@ exports.downloadResume = async (req, res, next) => {
     const resume = await loadResume(req, res);
     if (!resume) return;
 
-    res.download(path.join(UPLOAD_DIR, resume.storedName), resume.originalName, (err) => {
+    res.download(resume.storedName, resume.originalName, {
+      root: path.resolve(UPLOAD_DIR),
+      headers: { 'Cache-Control': 'private, no-store' }
+    }, (err) => {
       if (!err || res.headersSent) return;
-      if (err.code === 'ENOENT') return res.status(404).json({ error: 'File not found on server' });
+      if (err.code === 'ENOENT' || err.status === 404) return res.status(404).json({ error: 'File not found on server' });
       next(err);
     });
   } catch (err) {

@@ -19,7 +19,7 @@ exports.searchJobs = async (role, location = '') => {
       }
     }
 
-    const response = await axios.get(YUBHUB_BASE_URL, { params });
+    const response = await axios.get(YUBHUB_BASE_URL, { params, timeout: 10000 });
 
     return response.data;
   } catch (error) {

@@ -1,27 +1,41 @@
 # Nextstep mobile
 
-Expo app for iOS and Android using the Nextstep sage palette, serif headlines, and charcoal dark mode. The screens cover sign-in, account creation, and the signed-in user's profile.
+The iOS and Android app uses the same account and API as the Nextstep web app. Its five primary tabs are **Overview**, **Applications**, **Resumes**, **Calendar**, and **Alerts**. Open the account menu in the header for your profile, **Log out**, and **Admin** if your account has the admin role.
 
-## Open on your phone
+## Run on a phone
 
-Use Node.js 22.13 or later and Expo Go compatible with Expo SDK 58. From the repository root, run these commands in PowerShell.
+Use Node.js 22.22 or later and an Expo Go version compatible with SDK 58. From the repository root, run:
 
 ```powershell
 cd mobile
 npm ci
+Copy-Item .env.example .env.local
 npm start
 ```
 
-Connect the phone and computer to the same Wi-Fi. Scan the Metro QR with your iPhone camera or with **Scan QR code** inside Expo Go on Android. On physical iOS, Expo may require the same Expo account in Expo Go and `npx expo login` on the computer. Keep the terminal running while previewing. See [Expo's device setup guide](https://docs.expo.dev/get-started/set-up-your-environment/).
+Set `EXPO_PUBLIC_API_URL` in `.env.local` to your API’s origin. The deployed origin is `https://lamp.cop4331clampproject.com`. The server and web client need this branch’s changes for full parity. For local development, use the computer’s Wi-Fi address and API port, such as `http://192.168.1.42:5000`. Use the same backend and database for both clients. Restart Metro after editing `.env.local`.
 
-When the API is unconfigured, **Preview sample profile** opens the user screen using example data. The theme button switches between the two palettes.
+Scan the Metro QR with the iPhone Camera app or **Scan QR code** in Expo Go on Android. Keep the computer and phone on the same Wi-Fi. With no API URL configured, **Preview sample workspace** opens a workspace with disposable application and interview data.
 
-## Connect the account screens
+If the phone can reach Metro but cannot reach port 5000, set `EXPO_PUBLIC_API_URL=http://192.168.1.42:8081` and `NEXTSTEP_DEV_API_PROXY=1` in `.env.local`, with the computer’s current address. Restart Metro. Verify `/api/ping` from the phone before signing in.
 
-Start the MERN API and MongoDB using the repository's backend setup. Copy `.env.example` to `.env.local` in `mobile` and set `EXPO_PUBLIC_API_URL` to the backend origin, such as `http://192.168.1.42:5000` for local development. Use the computer's Wi-Fi address on a physical phone and restart Metro after changing the URL. For a deployed API, use its HTTPS origin.
+## Verify your email on mobile
 
-- Sign in uses `POST /api/auth/login`.
-- Create an account uses `POST /api/users` and opens the new user's profile on success.
-- Profile refresh and session restore use `GET /api/users/:userId` with the bearer token.
+On the sign-in screen, tap **Need to verify your email?** and request a link for your account. Paste the link or its token in **Verification link or token**, then tap **Verify email** and sign in. The app completes verification using the API.
 
-The device saves the token and user ID in Expo SecureStore. Sign-out clears the saved session. Passwords are sent to the configured API during authentication and are never saved by the mobile app. Use test credentials on a local HTTP development network.
+With local Docker and no mail sender configured, the API prints links to its logs. From the repository root, run `docker compose logs --tail 100 api` and copy the newest verification link for your account. To deliver links to an actual inbox, configure `BREVO_API_KEY` and `EMAIL_FROM` on the backend and set `FRONTEND_URL` to the web client’s address.
+
+## Shared workflows
+
+| Workflow | API |
+| --- | --- |
+| Sign-in, registration, profile | `POST /api/auth/login`, `POST /api/users`, `GET /api/users/:userId` |
+| Email verification and recovery | `POST /api/auth/resend-verification`, `POST /api/auth/verify-email`, `POST /api/auth/forgot-password` |
+| Applications and posting lookup | `GET` and `POST /api/users/:userId/applications`, `GET`, `PATCH`, and `DELETE /api/applications/:id`, `POST /api/lookup/job`, `GET /api/lookup/company` |
+| Resumes | `GET` and `POST /api/users/:userId/resumes`, `GET /api/resumes/:id/file`, `DELETE /api/resumes/:id`. Select PDF files up to 5 MB. Downloads open the device’s share sheet. |
+| Interviews | `GET` and `POST /api/users/:userId/interviews`, `PATCH` and `DELETE /api/interviews/:id`. Schedule from Calendar or from an application’s details. The date and time remain as entered on either platform. |
+| Alerts and job matches | `/api/alerts`, `/api/alerts/jobs`, and `/api/job-matching`. Both clients share saved preferences and unread state. **Check for job matches** runs an on-demand search. |
+| Resume recommendations | `/api/recommendations`. Open an application, save its job description, and choose a saved resume. Generation requires `GEMINI_API_KEY` on the server. |
+| Admin | `/api/admin/users`. Admins can search accounts, view details, change roles, and delete another account. |
+
+Mobile stores the token and user ID in Expo SecureStore. Logging out or receiving an expired-session response clears the local session. Use test credentials and sample PDFs when testing on a local HTTP network.

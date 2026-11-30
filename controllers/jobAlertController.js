@@ -1,14 +1,18 @@
 const {JobAlert, Notification } = require('../models');
 
-// POST api/alerts/job
+// POST /api/alerts/jobs
 exports.createJobAlert = async (req, res, next) => {
   try {
-    const { role, location, frequency } = req.body;
+    const { role, location, frequency } = req.body || {};
 
-    if (!role?.trim() || !location?.trim()) {
+    if (typeof role !== 'string' || typeof location !== 'string' || !role.trim() || !location.trim()) {
       return res.status(400).json({
         error: 'Role and location are required'
       });
+    }
+
+    if (role.trim().length > 200 || location.trim().length > 200) {
+      return res.status(400).json({ error: 'Role and location must be at most 200 characters' });
     }
 
     if (

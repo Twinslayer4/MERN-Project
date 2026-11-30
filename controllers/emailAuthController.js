@@ -1,6 +1,6 @@
 const { User } = require('../models');
 const { generateToken, hashToken, TTL } = require('../utils/tokens');
-const { sendVerificationEmail, sendPasswordResetEmail } = require('../utils/email');
+const { emailDeliveryMode, sendVerificationEmail, sendPasswordResetEmail } = require('../utils/email');
 
 const cleanEmail = (value) => (typeof value === 'string' ? value.trim().toLowerCase() : '');
 
@@ -16,18 +16,13 @@ exports.verifyEmail = async (req, res, next) => {
       return res.status(400).json({ error: 'token is required' });
     }
 
-    const user = await User.findOne({
-      verificationTokenHash: hashToken(token),
-      verificationExpires: { $gt: new Date() }
-    });
-    if (!user) {
-      return res.status(400).json({ error: 'This verification link is invalid or has expired' });
-    }
-
-    await User.updateOne(
-      { _id: user._id },
+    const result = await User.updateOne(
+      { verificationTokenHash: hashToken(token), verificationExpires: { $gt: new Date() } },
       { $set: { emailVerified: true }, $unset: { verificationTokenHash: '', verificationExpires: '' } }
     );
+    if (!result.matchedCount) {
+      return res.status(400).json({ error: 'This verification link is invalid or has expired' });
+    }
     res.status(200).json({ message: 'Email verified. You can now log in.' });
   } catch (err) {
     next(err);
@@ -39,6 +34,10 @@ exports.resendVerification = async (req, res, next) => {
   try {
     const email = cleanEmail(req.body?.email);
     if (!email) return res.status(400).json({ error: 'email is required' });
+    const delivery = emailDeliveryMode();
+    if (delivery === 'unavailable') {
+      return res.status(503).json({ error: 'Email verification is temporarily unavailable.' });
+    }
 
     const user = await User.findOne({ email });
     if (user && !user.emailVerified) {
@@ -49,7 +48,12 @@ exports.resendVerification = async (req, res, next) => {
       );
       sendInBackground(sendVerificationEmail(user, token));
     }
-    res.status(200).json({ message: 'If that account exists and is not verified yet, a new email has been sent.' });
+    res.status(200).json({
+      delivery,
+      message: delivery === 'server-log'
+        ? 'If the account needs verification, check the local API logs for a link.'
+        : 'If the account needs verification, check your inbox for a link.'
+    });
   } catch (err) {
     next(err);
   }

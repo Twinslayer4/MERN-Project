@@ -1,24 +1,25 @@
 const fs = require('fs/promises');
 const path = require('path');
+const { isObjectIdOrHexString } = require('mongoose');
 const { PDFParse } = require('pdf-parse');
-const { Resume, Recommendation } = require('../models');
+const { Application, Resume, Recommendation } = require('../models');
 const { generateRecommendations } = require('../services/geminiService');
 
 const UPLOAD_DIR = process.env.UPLOAD_DIR ||
   path.join(__dirname, '..', 'uploads', 'resumes');
+
+function recommendationFilter(userID, resumeId, applicationId) {
+  return { userID, resumeId, applicationId: applicationId ?? { $exists: false } };
+}
 
 // POST /api/recommendations/analyze
 exports.analyzeResume = async (req, res, next) => {
   let parser;
 
   try {
-    const { resumeId, jobDescription } = req.body;
-
-    // Validate request
-    if (!resumeId || !jobDescription) {
-      return res.status(400).json({
-        error: 'resumeId and jobDescription are required'
-      });
+    const { resumeId, applicationId, jobDescription: description } = req.body || {};
+    if (!isObjectIdOrHexString(resumeId) || (applicationId !== undefined && !isObjectIdOrHexString(applicationId))) {
+      return res.status(400).json({ error: 'Enter valid resume and application IDs' });
     }
 
     // Find resume in database
@@ -35,6 +36,19 @@ exports.analyzeResume = async (req, res, next) => {
       return res.status(403).json({
         error: 'You do not have permission to access this resume'
       });
+    }
+
+    let jobDescription = description;
+    if (applicationId) {
+      const application = await Application.findOne({ _id: applicationId, userID: req.userId }).lean();
+      if (!application) return res.status(404).json({ error: 'Application not found' });
+      jobDescription = application.jobDescription;
+    }
+    if (typeof jobDescription !== 'string' || !jobDescription.trim() || jobDescription.length > 10000) {
+      return res.status(400).json({ error: 'Provide a job description of up to 10000 characters' });
+    }
+    if (!process.env.GEMINI_API_KEY) {
+      return res.status(503).json({ error: 'The recommendation service is not configured' });
     }
 
     // Read stored PDF
@@ -62,23 +76,12 @@ exports.analyzeResume = async (req, res, next) => {
     );
 
     //Saves Recommendations to database 
-    await Recommendation.findOneAndUpdate(
-    {
-        userID: req.userId,
-        resumeId: resume._id
-    },
-    {
-        recommendations
-    },
-    {
-        upsert: true,
-        new: true,
-        runValidators: true
-    }
-    );
+    await Recommendation.updateOne(recommendationFilter(req.userId, resume._id, applicationId),
+      { $set: { recommendations } }, { upsert: true, runValidators: true });
 
     res.status(200).json({
       resumeId: resume._id,
+      applicationId,
       recommendations
     });
 
@@ -104,11 +107,18 @@ exports.analyzeResume = async (req, res, next) => {
 exports.getRecommendations = async (req, res, next) => {
   try {
     const { resumeId } = req.params;
+    const { applicationId } = req.query;
+    if (!isObjectIdOrHexString(resumeId) || (applicationId !== undefined && !isObjectIdOrHexString(applicationId))) {
+      return res.status(400).json({ error: 'Enter valid resume and application IDs' });
+    }
+    if (!await Resume.exists({ _id: resumeId, userID: req.userId })) {
+      return res.status(404).json({ error: 'Resume not found' });
+    }
+    if (applicationId && !await Application.exists({ _id: applicationId, userID: req.userId })) {
+      return res.status(404).json({ error: 'Application not found' });
+    }
 
-    const recommendation = await Recommendation.findOne({
-      userID: req.userId,
-      resumeId
-    });
+    const recommendation = await Recommendation.findOne(recommendationFilter(req.userId, resumeId, applicationId));
 
     if (!recommendation) {
       return res.status(404).json({

@@ -1,16 +1,12 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { deleteInterview, interviewTimestamp, listInterviews, saveInterview, type Interview } from '../utils/interviews'
+import { getSession } from '../utils/session'
+import { useClock } from '../utils/useClock'
 import '../styles/calendar.css'
 
-interface CalendarEvent {
-  id: number
-  company: string
-  role: string
-  type: string
-  date: string
-  time: string
-}
-
 function CalendarPage() {
+  const userId = getSession()?.user._id
+  const now = useClock()
   const [currentMonth, setCurrentMonth] = useState(() => {
     const today = new Date()
 
@@ -29,13 +25,34 @@ function CalendarPage() {
     type: 'Technical interview',
     date: '',
     time: '',
+    notes: '',
   })
 
   const [events, setEvents] =
-    useState<CalendarEvent[]>([])
+    useState<Interview[]>([])
 
   const [editingInterviewId, setEditingInterviewId] =
-    useState<number | null>(null)
+    useState<string | null>(null)
+
+  const [loading, setLoading] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const [loadError, setLoadError] = useState('')
+  const [actionError, setActionError] = useState('')
+  const [attempt, setAttempt] = useState(0)
+  const pending = useRef(false)
+
+  useEffect(() => {
+    if (!userId) return
+    let current = true
+    listInterviews(userId).then(items => {
+      if (current) setEvents(items)
+    }).catch((error: Error) => {
+      if (current) setLoadError(error.message)
+    }).finally(() => {
+      if (current) setLoading(false)
+    })
+    return () => { current = false }
+  }, [userId, attempt])
 
   const year = currentMonth.getFullYear()
   const month = currentMonth.getMonth()
@@ -70,7 +87,7 @@ function CalendarPage() {
     }
   )
 
-  const today = new Date()
+  const today = new Date(now)
 
   const isToday = (day: number) => {
     return (
@@ -138,8 +155,10 @@ function CalendarPage() {
     })
   }
 
-  const handleEditInterview = (event: CalendarEvent) => {
-    setEditingInterviewId(event.id)
+  const handleEditInterview = (event: Interview) => {
+    if (pending.current) return
+    setEditingInterviewId(event._id)
+    setActionError('')
 
     setNewInterview({
       company: event.company,
@@ -147,6 +166,7 @@ function CalendarPage() {
       type: event.type,
       date: event.date,
       time: event.time,
+      notes: event.notes ?? '',
     })
 
     setShowScheduleForm(true)
@@ -154,6 +174,7 @@ function CalendarPage() {
 
   const handleCloseScheduleForm = () => {
     setEditingInterviewId(null)
+    setActionError('')
 
     setNewInterview({
       company: '',
@@ -161,97 +182,53 @@ function CalendarPage() {
       type: 'Technical interview',
       date: '',
       time: '',
+      notes: '',
     })
 
     setShowScheduleForm(false)
   }
 
+  const submit = async (operation: () => Promise<void>) => {
+    if (pending.current) return
+    pending.current = true
+    setBusy(true)
+    setActionError('')
+    try {
+      await operation()
+      handleCloseScheduleForm()
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : 'Could not save your change.')
+    } finally {
+      setBusy(false)
+      pending.current = false
+    }
+  }
+
   const handleDeleteInterview = () => {
-    if (editingInterviewId === null) {
-      return
-    }
-
-    const confirmed = window.confirm(
-      'Are you sure you want to delete this interview?'
-    )
-
-    if (!confirmed) {
-      return
-    }
-
-    setEvents((current) =>
-      current.filter(
-        (event) => event.id !== editingInterviewId
-      )
-    )
-
-    handleCloseScheduleForm()
+    if (!editingInterviewId || pending.current || !window.confirm('Delete this interview?')) return
+    void submit(async () => {
+      await deleteInterview(editingInterviewId)
+      setEvents(current => current.filter(event => event._id !== editingInterviewId))
+    })
   }
-  
+
   const handleScheduleInterview = () => {
-    if (
-      !newInterview.company.trim() ||
-      !newInterview.role.trim() ||
-      !newInterview.date ||
-      !newInterview.time
-    ) {
-      return
-    }
-
-    const interview: CalendarEvent = {
-      id: editingInterviewId ?? Date.now(),
-      company: newInterview.company.trim(),
-      role: newInterview.role.trim(),
-      type: newInterview.type,
-      date: newInterview.date,
-      time: newInterview.time,
-    }
-
-    if (editingInterviewId !== null) {
-      setEvents((current) =>
-        current.map((event) =>
-          event.id === editingInterviewId
-            ? interview
-            : event
-        )
-      )
-    } else {
-      setEvents((current) => [
-        ...current,
-        interview,
-      ])
-    }
-
-    const interviewDate = new Date(
-      `${interview.date}T12:00:00`
-    )
-
-    setCurrentMonth(
-      new Date(
-        interviewDate.getFullYear(),
-        interviewDate.getMonth(),
-        1
-      )
-    )
-
-    handleCloseScheduleForm()
-  }
-  
-  const getInterviewTimestamp = (
-    event: CalendarEvent
-  ) => {
-    return new Date(
-      `${event.date}T${event.time}:00`
-    ).getTime()
+    if (!userId || !newInterview.company.trim() || !newInterview.role.trim() || !newInterview.date || !newInterview.time) return
+    void submit(async () => {
+      const interview = await saveInterview(userId, newInterview, editingInterviewId ?? undefined)
+      setEvents(current => [...current.filter(event => event._id !== interview._id), interview])
+      const date = new Date(`${interview.date}T12:00:00`)
+      setCurrentMonth(new Date(date.getFullYear(), date.getMonth(), 1))
+    })
   }
 
   const upcomingInterviews = events
     .filter((event) =>
-      getInterviewTimestamp(event) >= Date.now()
+      interviewTimestamp(event) >= now
     )
     .sort((a, b) =>
-      getInterviewTimestamp(a) -
-      getInterviewTimestamp(b)
+      interviewTimestamp(a) -
+      interviewTimestamp(b)
     )
 
   return (
@@ -275,12 +252,18 @@ function CalendarPage() {
             type="button"
             className="calendar-add-button"
             onClick={() => setShowScheduleForm(true)}
+            disabled={loading || Boolean(loadError)}
           >
             + Schedule interview
           </button>
         )}
 
       </header>
+
+      {loading && <p role="status">Loading interviews…</p>}
+      {loadError && <p role="alert">{loadError}{' '}
+        <button type="button" onClick={() => { setLoadError(''); setLoading(true); setAttempt(value => value + 1) }}>Retry</button>
+      </p>}
 
       {showScheduleForm && (
         <section className="calendar-schedule-panel">
@@ -301,7 +284,7 @@ function CalendarPage() {
             </div>
           </div>
 
-          <div className="calendar-schedule-grid">
+          <fieldset className="calendar-schedule-grid" disabled={busy} style={{ border: 0, padding: 0, marginInline: 0 }}>
 
             <div>
               <label htmlFor="calendar-company">
@@ -400,7 +383,14 @@ function CalendarPage() {
               />
             </div>
 
-          </div>
+            <div>
+              <label htmlFor="calendar-notes">Interview notes</label>
+              <textarea id="calendar-notes" value={newInterview.notes} maxLength={2000}
+                onChange={event => setNewInterview({ ...newInterview, notes: event.target.value })} />
+            </div>
+          </fieldset>
+
+          {actionError && <p role="alert">{actionError}</p>}
 
           <div className="calendar-schedule-actions">
 
@@ -409,6 +399,7 @@ function CalendarPage() {
                 type="button"
                 className="calendar-delete-button"
                 onClick={handleDeleteInterview}
+                disabled={busy}
               >
                 Delete interview
               </button>
@@ -419,6 +410,7 @@ function CalendarPage() {
                 type="button"
                 className="calendar-cancel-button"
                 onClick={handleCloseScheduleForm}
+                disabled={busy}
               >
                 Cancel
               </button>
@@ -427,7 +419,7 @@ function CalendarPage() {
                 type="button"
                 onClick={handleScheduleInterview}
                 disabled={
-                  !newInterview.company.trim() ||
+                  busy || !newInterview.company.trim() ||
                   !newInterview.role.trim() ||
                   !newInterview.date ||
                   !newInterview.time
@@ -517,7 +509,7 @@ function CalendarPage() {
                       <button
                         type="button"
                         className="calendar-event"
-                        key={event.id}
+                        key={event._id}
                         onClick={() => handleEditInterview(event)}
                       >
                         <strong>
@@ -565,7 +557,7 @@ function CalendarPage() {
               <button
                 type="button"
                 className="upcoming-interview-card"
-                key={event.id}
+                key={event._id}
                 onClick={() => handleEditInterview(event)}
                 aria-label={`Edit interview with ${event.company}`}
               >

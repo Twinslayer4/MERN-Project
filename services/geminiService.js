@@ -1,18 +1,15 @@
 const { GoogleGenAI } = require('@google/genai');
 
-if (!process.env.GEMINI_API_KEY) {
-	throw new Error('GEMINI_API_KEY is missing from env var');
-}
-
-const ai = new GoogleGenAI ({
-	apiKey: process.env.GEMINI_API_KEY
-});
-
 const MODEL = 'gemini-3.1-flash-lite';
-console.log('Using Gemini model:', MODEL);
 
 exports.generateRecommendations = async (resumeText, jobDescription) => 
 {
+  if (!process.env.GEMINI_API_KEY) {
+    const error = new Error('The recommendation service is not configured.');
+    error.status = 503;
+    throw error;
+  }
+  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
   const prompt = `
 	You are a career advisor helping users build portfolio projects. Whetever they are a software enginner to being a
 pre health student looking for ways to get experience for medical school applications
@@ -86,13 +83,16 @@ Do not claim the candidate has skills that are not supported by the resume.
   }
 
   const recommendations = JSON.parse(text);
+  const isStringList = value => Array.isArray(value) && value.every(item => typeof item === 'string');
 
   if (
-    !recommendations.summary ||
-    !Array.isArray(recommendations.matchedSkills) ||
-    !Array.isArray(recommendations.missingSkills) ||
+    typeof recommendations?.summary !== 'string' ||
+    !isStringList(recommendations.matchedSkills) ||
+    !isStringList(recommendations.missingSkills) ||
     !Array.isArray(recommendations.projects) ||
-    recommendations.projects.length !== 3
+    recommendations.projects.length !== 3 ||
+    !recommendations.projects.every(project => project && typeof project.title === 'string' &&
+      typeof project.description === 'string' && typeof project.difficulty === 'string' && isStringList(project.features))
   ) {
     throw new Error('Gemini returned an invalid recommendation format');
   }

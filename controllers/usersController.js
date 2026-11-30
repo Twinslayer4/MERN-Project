@@ -1,6 +1,6 @@
 const { User } = require('../models');
 const { generateToken, TTL } = require('../utils/tokens');
-const { sendVerificationEmail } = require('../utils/email');
+const { emailDeliveryMode, sendVerificationEmail } = require('../utils/email');
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -16,6 +16,10 @@ exports.createUser = async (req, res, next) => {
     const email = typeof rawEmail === 'string' ? rawEmail.trim().toLowerCase() : '';
     if (!email || email.length > 254 || !EMAIL_PATTERN.test(email)) {
       return res.status(400).json({ error: 'A valid email is required' });
+    }
+    const delivery = emailDeliveryMode();
+    if (delivery === 'unavailable') {
+      return res.status(503).json({ error: 'Email verification is temporarily unavailable. Please try creating your account later.' });
     }
 
     if (await User.exists({ login: String(login) })) {
@@ -49,7 +53,10 @@ exports.createUser = async (req, res, next) => {
 
     // No login token here any more: the user must verify their email first.
     res.status(201).location(`/api/users/${user._id}`).json({
-      message: 'Account created. Check your email to verify your address before logging in.',
+      delivery,
+      message: delivery === 'server-log'
+        ? 'Account created. Check the local API logs for your verification link.'
+        : 'Account created. Check your email to verify your address before logging in.',
       user,
       // DEV ONLY, for Bruno. NEVER set EXPOSE_EMAIL_TOKENS on the droplet.
       ...(process.env.EXPOSE_EMAIL_TOKENS === 'true' && { devVerificationToken: verifyToken })

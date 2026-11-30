@@ -1,12 +1,13 @@
 const mongoose = require('mongoose');
 
-// The four types offered by the calendar page's dropdown.
+// The types offered by the calendar page's dropdown.
 // Kept here so the controller reads them from one place.
 const INTERVIEW_TYPES = [
   'Technical interview',
   'Behavioral interview',
   'On-site interview',
-  'Final interview'
+  'Final interview',
+  'Recruiter screen'
 ];
 
 const interviewSchema = new mongoose.Schema(
@@ -29,6 +30,9 @@ const interviewSchema = new mongoose.Schema(
       required: [true, 'role Required'],
       trim: true
     },
+
+    applicationId: { type: mongoose.Schema.Types.ObjectId, ref: 'Application' },
+    notes: { type: String, default: '', trim: true, maxlength: 2000 },
 
     type: {
       type: String,
