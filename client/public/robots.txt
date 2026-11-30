@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /dashboard
+Disallow: /applications
+Disallow: /resumes
+Disallow: /calendar
+Disallow: /alerts
+Disallow: /admin
+Disallow: /verify-email
+Disallow: /reset-password

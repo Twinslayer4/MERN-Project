@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import DashboardPreview from './DashboardPreview'
 
 function Hero() {
@@ -23,9 +24,9 @@ function Hero() {
         </p>
 
         <div className="hero-ctas">
-          <button className="button primary">
+          <Link to="/register" className="button primary">
             Find your next step ↗
-          </button>
+          </Link>
 
           <a href="#preview" className="text-link">
             Take a look <span>↓</span>

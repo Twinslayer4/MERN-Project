@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { getSession } from '../utils/session'
 import { apiFetch } from '../utils/api'
+import { normalizeJobDescription } from '../utils/jobDescription'
 import '../styles/applications.css'
 import '../styles/applicationManagement.css'
 
@@ -38,7 +39,8 @@ const STATUS_ORDER = ['applied', 'interviewing', 'offer', 'rejected']
 
 function ApplicationsPage() {
   const navigate = useNavigate()
-  const session = getSession()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const userId = getSession()?.user._id
 
   const [company, setCompany] = useState('')
   const [role, setRole] = useState('')
@@ -51,7 +53,13 @@ function ApplicationsPage() {
   const [importError, setImportError] = useState('')
   const [importedJob, setImportedJob] = useState<ImportedJob | null>(null)
   const [savingApplication, setSavingApplication] = useState(false)
-  const [showAddForm, setShowAddForm] = useState(false)
+  const showAddForm = searchParams.get('add') === '1'
+  const setShowAddForm = (open: boolean) => {
+    const next = new URLSearchParams(searchParams)
+    if (open) next.set('add', '1')
+    else next.delete('add')
+    setSearchParams(next, { replace: true })
+  }
 
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editCompany, setEditCompany] = useState('')
@@ -61,12 +69,12 @@ function ApplicationsPage() {
 
   useEffect(() => {
     const loadApplications = async () => {
-      if (!session) {
+      if (!userId) {
         return
       }
 
       const result = await apiFetch<ApiApplication[]>(
-        `/api/users/${session.user._id}/applications`
+        `/api/users/${userId}/applications`
       )
 
       if (!result.ok) {
@@ -90,7 +98,7 @@ function ApplicationsPage() {
     }
 
     loadApplications()
-  }, [])
+  }, [userId])
 
   const handleImportJob = async () => {
     setImportError('')
@@ -121,7 +129,7 @@ function ApplicationsPage() {
       }
       if (result.data.company) setCompany(result.data.company)
       if (result.data.jobTitle) setRole(result.data.jobTitle)
-      setImportedJob(result.data)
+      setImportedJob({ ...result.data, description: normalizeJobDescription(result.data.description ?? '') })
     } catch {
       setImportError('Could not import the job posting')
     } finally {
@@ -133,13 +141,13 @@ function ApplicationsPage() {
     event: React.FormEvent<HTMLFormElement>
   ) => {
     event.preventDefault()
-    if (!session || importing || savingApplication) return
+    if (!userId || importing || savingApplication) return
     setImportError('')
     setSavingApplication(true)
 
     try {
       const result = await apiFetch<ApiApplication>(
-        `/api/users/${session.user._id}/applications`,
+        `/api/users/${userId}/applications`,
         {
           method: 'POST',
           body: {
@@ -356,7 +364,8 @@ function ApplicationsPage() {
           type="button"
           className="applications-add-button"
           disabled={importing || savingApplication}
-          onClick={() => setShowAddForm((current) => !current)}
+          aria-expanded={showAddForm}
+          onClick={() => setShowAddForm(!showAddForm)}
         >
           {showAddForm ? 'Close' : '+ Add application'}
         </button>
@@ -498,6 +507,7 @@ function ApplicationsPage() {
         <button
           type="button"
           className={filter === 'all' ? 'active' : ''}
+          aria-pressed={filter === 'all'}
           onClick={() => setFilter('all')}
         >
           All
@@ -507,6 +517,7 @@ function ApplicationsPage() {
         <button
           type="button"
           className={filter === 'applied' ? 'active' : ''}
+          aria-pressed={filter === 'applied'}
           onClick={() => setFilter('applied')}
         >
           Applied
@@ -525,6 +536,7 @@ function ApplicationsPage() {
           className={
             filter === 'interviewing' ? 'active' : ''
           }
+          aria-pressed={filter === 'interviewing'}
           onClick={() => setFilter('interviewing')}
         >
           Interviewing
@@ -534,6 +546,7 @@ function ApplicationsPage() {
         <button
           type="button"
           className={filter === 'offer' ? 'active' : ''}
+          aria-pressed={filter === 'offer'}
           onClick={() => setFilter('offer')}
         >
           Offers
@@ -543,6 +556,7 @@ function ApplicationsPage() {
         <button
           type="button"
           className={filter === 'rejected' ? 'active' : ''}
+          aria-pressed={filter === 'rejected'}
           onClick={() => setFilter('rejected')}
         >
           Rejected
@@ -627,6 +641,7 @@ function ApplicationsPage() {
 
                 {editingId === application.id ? (
                   <input
+                    aria-label="Edit company"
                     value={editCompany}
                     onChange={(event) =>
                       setEditCompany(event.target.value)
@@ -648,6 +663,7 @@ function ApplicationsPage() {
               <div className="application-role">
                 {editingId === application.id ? (
                   <input
+                    aria-label="Edit job title"
                     value={editRole}
                     onChange={(event) =>
                       setEditRole(event.target.value)
@@ -661,6 +677,7 @@ function ApplicationsPage() {
               <div>
                 <select
                   className={`application-status status-${application.status}`}
+                  aria-label={`Status for ${application.company} ${application.role}`}
                   value={application.status}
                   onChange={(event) =>
                     handleStatusChange(

@@ -337,3 +337,5 @@
   color: #7c8781;
   font-size: 12px;
 }
+.resumes-empty-upload:focus-within { outline: 3px solid #42604a; outline-offset: 3px; }
+.resumes-page :is(.resumes-eyebrow, .resumes-subtitle, .resumes-summary span, .resume-library-controls span, .resume-card-heading p, .resumes-empty p) { color: #57665c; }

@@ -225,17 +225,12 @@ function ResumesPage() {
 
         <div>
           <span>Total resumes</span>
-          <strong>{resumes.length}</strong>
+          <strong>{loading ? '—' : resumes.length}</strong>
         </div>
 
         <div>
-          <span>Used in applications</span>
-          <strong>—</strong>
-        </div>
-
-        <div>
-          <span>Best performing</span>
-          <strong>—</strong>
+          <span>Available upload slots</span>
+          <strong>{loading ? '—' : Math.max(0, 5 - resumes.length)}</strong>
         </div>
 
       </section>
@@ -261,7 +256,7 @@ function ResumesPage() {
                 <input
                   type="file"
                   accept=".pdf"
-                  hidden
+                  className="visually-hidden"
                   disabled={uploading}
                   onChange={handleResumeUpload}
                 />
@@ -294,7 +289,7 @@ function ResumesPage() {
               <input
                 type="file"
                 accept=".pdf"
-                hidden
+                className="visually-hidden"
                 disabled={uploading}
                 onChange={handleResumeUpload}
               />
@@ -339,23 +334,6 @@ function ResumesPage() {
                     </span>
                   </div>
 
-                  <div className="resume-card-metadata">
-                    <div>
-                      <span>Applications</span>
-                      <strong>—</strong>
-                    </div>
-
-                    <div>
-                      <span>Interview rate</span>
-                      <strong>—</strong>
-                    </div>
-
-                    <div>
-                      <span>Last used</span>
-                      <strong>—</strong>
-                    </div>
-                  </div>
-
                   <div className="resume-card-actions">
 
                     <button
@@ -392,42 +370,7 @@ function ResumesPage() {
 
       </section>
 
-      <section className="resume-insights-panel">
 
-        <div>
-          <p className="resumes-eyebrow">
-            Coming later
-          </p>
-
-          <h2>Resume performance</h2>
-
-          <p>
-            Once resumes are connected to applications,
-            Nextstep can show which resume versions
-            generate the strongest interview results.
-          </p>
-        </div>
-
-        <div className="resume-insight-preview">
-
-          <div>
-            <span>Applications</span>
-            <strong>—</strong>
-          </div>
-
-          <div>
-            <span>Interviews</span>
-            <strong>—</strong>
-          </div>
-
-          <div>
-            <span>Interview rate</span>
-            <strong>—</strong>
-          </div>
-
-        </div>
-
-      </section>
 
     </div>
   )

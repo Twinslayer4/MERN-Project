@@ -273,3 +273,17 @@
     display: none;
   }
 }
+/* Interactive dashboard links and readable secondary text. */
+.overview-page .overview-primary-button { display: inline-flex; color: #fff; text-decoration: none; }
+.overview-page .next-step-item { color: inherit; text-decoration: none; border-radius: 5px; }
+.overview-page .next-step-item:hover { background: #e9ede3; }
+.overview-page .next-step-item:focus-visible,
+.overview-page .overview-primary-button:focus-visible,
+.overview-page .overview-text-link:focus-visible { outline: 3px solid #42604a; outline-offset: 3px; }
+.overview-page .overview-text-link { color: #294736; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; padding: 0; background: transparent; align-self: flex-start; }
+.overview-placeholder .overview-text-link { margin-top: 14px; }
+.overview-page .overview-load-message { color: #394b40; margin: 0 0 16px; }
+.overview-page :is(.overview-eyebrow, .overview-subtitle, .summary-item span, .section-count, .next-step-title-row p, .pipeline-row span, .overview-placeholder p, .overview-empty p) { color: #57665c; }
+.overview-summary { flex-wrap: wrap; }
+.next-step-content { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 450px) { .next-step-title-row { flex-wrap: wrap; gap: 6px; } }

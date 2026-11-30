@@ -1,11 +1,13 @@
+import { Link } from 'react-router-dom'
+
 function ClosingCTA() {
   return (
     <section className="closing wrap">
       <h2>Good things start with a next step.</h2>
 
-      <button className="button primary" type="button">
+      <Link to="/register" className="button primary">
         Let&apos;s get organized <span>↗</span>
-      </button>
+      </Link>
     </section>
   )
 }

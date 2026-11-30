@@ -1,11 +1,11 @@
 :root {
   --auth-dark-green: #294736;
-  --auth-sage: #78906f;
+  --auth-sage: #526e4b;
   --auth-background: #eef0e7;
   --auth-card: #fbfcf8;
   --auth-border: #dce0d6;
   --auth-text: #243b30;
-  --auth-muted: #848c81;
+  --auth-muted: #5e6c60;
 }
 
 .auth-page {
@@ -271,3 +271,4 @@
 .auth-error-button:hover {
   color: white;
 }
+.auth-page :is(a, button, input, textarea):focus-visible { outline: 3px solid #42604a; outline-offset: 3px; }

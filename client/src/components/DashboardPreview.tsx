@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom'
+
 type Application = {
   company: string
   role: string
@@ -44,7 +46,7 @@ function DashboardPreview() {
           <i></i>
         </div>
 
-        <span>nextstep / your workspace</span>
+        <span>nextstep / sample workspace</span>
         <span>↗</span>
       </div>
 
@@ -62,7 +64,7 @@ function DashboardPreview() {
         <div className="dash-main">
           <div className="dash-greeting">
             <div>
-              <p>YOUR WORKSPACE</p>
+              <p>DEMO · SAMPLE DATA</p>
               <h3>Keep moving forward.</h3>
             </div>
 
@@ -94,7 +96,7 @@ function DashboardPreview() {
 
           <div className="table-title">
             <b>Recent applications</b>
-            <button type="button">View all ↗</button>
+            <Link to="/login" className="preview-view-link">Sign in to view yours ↗</Link>
           </div>
 
           <div className="table-head">

@@ -1,4 +1,5 @@
 const cheerio = require('cheerio');
+const normalizeJobDescription = require('./jobDescription');
 const dns = require('dns').promises;
 const net = require('net');
 
@@ -65,13 +66,13 @@ async function importJob(rawUrl) {
     return {
       jobTitle: job.title || '',
       company: (job.hiringOrganization && job.hiringOrganization.name) || '',
-      description: cheerio.load(job.description || '').text().trim().slice(0, 5000)
+      description: normalizeJobDescription(job.description).slice(0, 5000)
     };
   }
   return {
     jobTitle: $('meta[property="og:title"]').attr('content') || $('title').text().trim(),
     company: $('meta[property="og:site_name"]').attr('content') || '',
-    description: ($('meta[property="og:description"]').attr('content') || '').slice(0, 5000)
+    description: normalizeJobDescription($('meta[property="og:description"]').attr('content')).slice(0, 5000)
   };
 }
 

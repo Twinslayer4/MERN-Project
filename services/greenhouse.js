@@ -1,11 +1,6 @@
-const cheerio = require('cheerio');
+const normalizeJobDescription = require('./jobDescription');
 
 const UA = 'JobTrackerStudentProject/1.0';
-
-function toText(html) {
-  const once = cheerio.load(html || '').text();
-  return cheerio.load(once).text().trim();
-}
 
 module.exports = async function greenhouseJob(rawUrl) {
   const url = new URL(rawUrl);
@@ -25,6 +20,6 @@ module.exports = async function greenhouseJob(rawUrl) {
     jobTitle: data.title || '',
     company: data.company_name || board,
     location: (data.location && data.location.name) || '',
-    description: toText(data.content).slice(0, 5000)
+    description: normalizeJobDescription(data.content).slice(0, 5000)
   };
 };

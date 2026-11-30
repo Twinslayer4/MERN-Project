@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { apiFetch } from '../utils/api'
+import { normalizeJobDescription } from '../utils/jobDescription'
 import '../styles/applicationDetails.css'
 import CompanyInsights from '../components/CompanyInsights'
 import ApplicationNotes from '../components/ApplicationNotes'
@@ -62,7 +63,7 @@ function ApplicationDetailsPage() {
       }
 
       setApplication(result.data)
-      setJobDescription(result.data.jobDescription ?? '')
+      setJobDescription(normalizeJobDescription(result.data.jobDescription ?? ''))
     }
 
     loadApplication()
@@ -120,7 +121,7 @@ function ApplicationDetailsPage() {
         {
           method: 'PATCH',
           body: {
-            jobDescription,
+            jobDescription: normalizeJobDescription(jobDescription),
           },
         }
       )
@@ -133,7 +134,7 @@ function ApplicationDetailsPage() {
       }
 
       setApplication(result.data)
-      setJobDescription(result.data.jobDescription ?? '')
+      setJobDescription(normalizeJobDescription(result.data.jobDescription ?? ''))
       setDescriptionSaved(true)
 
     } catch {
@@ -243,9 +244,10 @@ function ApplicationDetailsPage() {
         </span>
       </header>
 
-      <nav className="details-tabs">
+      <nav className="details-tabs" aria-label="Application detail sections">
         <button
             className={activeTab === 'overview' ? 'active' : ''}
+            aria-pressed={activeTab === 'overview'}
             onClick={() => setActiveTab('overview')}
         >
             Overview
@@ -253,27 +255,23 @@ function ApplicationDetailsPage() {
 
         <button
             className={activeTab === 'job-description' ? 'active' : ''}
+            aria-pressed={activeTab === 'job-description'}
             onClick={() => setActiveTab('job-description')}
         >
-            Job description
+            Job Description
         </button>
 
         <button
             className={activeTab === 'resume' ? 'active' : ''}
+            aria-pressed={activeTab === 'resume'}
             onClick={() => setActiveTab('resume')}
         >
             Resume
         </button>
 
         <button
-            className={activeTab === 'projects' ? 'active' : ''}
-            onClick={() => setActiveTab('projects')}
-        >
-            Projects
-        </button>
-
-        <button
             className={activeTab === 'interviews' ? 'active' : ''}
+            aria-pressed={activeTab === 'interviews'}
             onClick={() => setActiveTab('interviews')}
         >
           Interviews
@@ -284,9 +282,10 @@ function ApplicationDetailsPage() {
             className={
             activeTab === 'company-insights' ? 'active' : ''
             }
+            aria-pressed={activeTab === 'company-insights'}
             onClick={() => setActiveTab('company-insights')}
         >
-            Company insights
+            Company Insights
         </button>
         </nav>
 
@@ -304,7 +303,7 @@ function ApplicationDetailsPage() {
 
           <section className="details-section">
             <p className="details-eyebrow">
-              Application details
+              Application Details
             </p>
 
             <div className="details-overview-heading">
@@ -316,7 +315,7 @@ function ApplicationDetailsPage() {
                   className="details-edit-button"
                   onClick={handleStartEditDetails}
                 >
-                  Edit details
+                  Edit Details
                 </button>
               )}
             </div>
@@ -348,7 +347,7 @@ function ApplicationDetailsPage() {
               </div>
 
               <div>
-                <span>Date applied</span>
+                <span>Date Applied</span>
 
                 {editingDetails ? (
                   <input
@@ -427,7 +426,7 @@ function ApplicationDetailsPage() {
               </div>
 
               <div>
-                <span>Job posting</span>
+                <span>Job Posting</span>
 
                 {editingDetails ? (
                   <input
@@ -449,7 +448,7 @@ function ApplicationDetailsPage() {
                     target="_blank"
                     rel="noopener noreferrer"
                   >
-                    View original posting ↗
+                    View Original Posting ↗
                   </a>
                 ) : (
                   <strong>Not provided</strong>
@@ -529,7 +528,7 @@ function ApplicationDetailsPage() {
               Resume
             </p>
 
-            <h3>No resume attached</h3>
+            <h3>No Resume Attached</h3>
 
             <p>
               Attach the resume used for this
@@ -537,7 +536,7 @@ function ApplicationDetailsPage() {
             </p>
 
             <button type="button">
-              Upload resume
+              Upload Resume
             </button>
           </section>
 
@@ -551,10 +550,10 @@ function ApplicationDetailsPage() {
             <div className="details-tab-heading">
             <div>
                 <p className="details-eyebrow">
-                Position details
+                Position Details
                 </p>
 
-                <h2>Job description</h2>
+                <h2>Job Description</h2>
 
                 <p>
                 Save the job posting so Nextstep can compare
@@ -566,7 +565,7 @@ function ApplicationDetailsPage() {
 
             {application.jobUrl && (
               <p className="job-description-source">
-                Original source:{' '}
+                Original Source:{' '}
 
                 <a
                   className="details-job-link"
@@ -574,13 +573,14 @@ function ApplicationDetailsPage() {
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  View job posting ↗
+                  View Job Posting ↗
                 </a>
               </p>
             )}
 
             <textarea
               className="job-description-input"
+              aria-label="Job description"
               placeholder="Paste the job description here..."
               rows={16}
               maxLength={10000}
@@ -601,7 +601,7 @@ function ApplicationDetailsPage() {
 
             {descriptionSaved && (
               <p className="description-saved" role="status">
-                Job description saved successfully.
+                Job Description saved successfully.
               </p>
             )}
 
@@ -616,7 +616,7 @@ function ApplicationDetailsPage() {
               >
                 {savingDescription
                   ? 'Saving...'
-                  : 'Save job description'}
+                  : 'Save job Description'}
               </button>
             </div>
         </section>
@@ -653,13 +653,13 @@ function ApplicationDetailsPage() {
                 </p>
 
                 <label className="resume-upload-button">
-                Upload resume
+                Upload Resume
 
                 <input
                     type="file"
                     accept=".pdf,.doc,.docx"
                     onChange={handleResumeUpload}
-                    hidden
+                    className="visually-hidden"
                 />
                 </label>
 
@@ -689,7 +689,7 @@ function ApplicationDetailsPage() {
                     type="file"
                     accept=".pdf,.doc,.docx"
                     onChange={handleResumeUpload}
-                    hidden
+                    className="visually-hidden"
                     />
                 </label>
 
@@ -723,93 +723,6 @@ function ApplicationDetailsPage() {
             </span>
             </div>
         </section>
-        )}
-
-        {activeTab === 'projects' && (
-            <section className="details-section details-tab-section">
-                <div className="details-tab-heading">
-                <div>
-                    <p className="details-eyebrow">
-                    Stand out
-                    </p>
-
-                    <h2>Project suggestions</h2>
-
-                    <p>
-                    Nextstep will use the job description and your
-                    resume to suggest projects that demonstrate
-                    skills the employer is looking for.
-                    </p>
-                </div>
-                </div>
-
-                <div className="projects-analysis-status">
-                <div>
-                    <span className="projects-status-label">
-                    AI project analysis
-                    </span>
-
-                    <h3>Connect your application details</h3>
-
-                    <p>
-                    Project recommendations will become available
-                    after a job description and resume are attached
-                    to this application.
-                    </p>
-                </div>
-
-                <span className="coming-soon-badge">
-                    AI coming soon
-                </span>
-                </div>
-
-                <div className="project-suggestion-preview">
-                <div className="project-preview-heading">
-                    <div>
-                    <p className="details-eyebrow">
-                        Example layout
-                    </p>
-
-                    <h3>Suggested projects will appear here</h3>
-                    </div>
-                </div>
-
-                <div className="project-preview-card">
-                    <div className="project-preview-number">
-                    01
-                    </div>
-
-                    <div className="project-preview-content">
-                    <span className="project-preview-tag">
-                        Personalized recommendation
-                    </span>
-
-                    <h3>Project title</h3>
-
-                    <p>
-                        A short explanation of what to build and how
-                        it connects to skills found in the job
-                        description.
-                    </p>
-
-                    <div className="project-skill-list">
-                        <span>Skill</span>
-                        <span>Skill</span>
-                        <span>Skill</span>
-                    </div>
-
-                    <div className="project-reason">
-                        <strong>Why this helps</strong>
-
-                        <p>
-                        Nextstep will explain why this project could
-                        strengthen your application for this role.
-                        </p>
-                    </div>
-                    </div>
-                </div>
-                </div>
-            </section>
         )}
 
         {activeTab === 'interviews' && (

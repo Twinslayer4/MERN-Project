@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { getSession } from '../utils/session'
 import { apiFetch } from '../utils/api'
 import '../styles/overview.css'
@@ -16,35 +16,42 @@ interface ApiApplication {
 
 function DashboardPage() {
   const session = getSession()
-
-  const navigate = useNavigate()
-
-  const [applications, setApplications] =
-    useState<ApiApplication[]>([])
+  const userId = session?.user._id
+  const [applications, setApplications] = useState<ApiApplication[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [refresh, setRefresh] = useState(0)
 
   useEffect(() => {
+    let cancelled = false
     const loadApplications = async () => {
-      if (!session) {
-        return
-      }
-
-      const result = await apiFetch<ApiApplication[]>(
-        `/api/users/${session.user._id}/applications`
-      )
-
-      if (!result.ok) {
-        console.error(
-          'Failed to load applications:',
-          result.error
+      if (!userId) return
+      setLoading(true)
+      setError('')
+      try {
+        const result = await apiFetch<ApiApplication[]>(
+          `/api/users/${userId}/applications`
         )
-        return
+        if (cancelled) return
+        if (!result.ok) {
+          setError(result.error ?? 'Failed to load applications')
+          return
+        }
+        setApplications(result.data)
+      } catch {
+        if (!cancelled) setError('Could not connect to the server')
+      } finally {
+        if (!cancelled) setLoading(false)
       }
-
-      setApplications(result.data)
     }
+    void loadApplications()
+    return () => { cancelled = true }
+  }, [userId, refresh])
 
-    loadApplications()
-  }, [])
+  const ready = !loading && !error
+  const appliedApplications = applications.filter(
+    application => application.status === 'applied'
+  ).length
 
   const totalApplications = applications.length
 
@@ -103,28 +110,32 @@ function DashboardPage() {
           </p>
         </div>
 
-        <button
-          className="overview-primary-button"
-          onClick={() => navigate('/applications')}
-        >
+        <Link className="overview-primary-button" to="/applications?add=1">
           + Add application
-        </button>
+        </Link>
       </header>
 
-      <section className="overview-summary">
+      {loading && <p role="status" className="overview-load-message">Loading applications…</p>}
+      {error && (
+        <div className="overview-load-message" role="alert">
+          {error}{' '}
+          <button type="button" className="overview-text-link" onClick={() => setRefresh(value => value + 1)}>Try again</button>
+        </div>
+      )}
+      <section className="overview-summary" aria-label="Application totals" aria-busy={loading}>
         <div className="summary-item">
           <span>Applications</span>
-          <strong>{totalApplications}</strong>
+          <strong>{ready ? totalApplications : '—'}</strong>
         </div>
 
         <div className="summary-item">
           <span>Interviewing</span>
-          <strong>{interviewingApplications}</strong>
+          <strong>{ready ? interviewingApplications : '—'}</strong>
         </div>
 
         <div className="summary-item">
           <span>Offers</span>
-          <strong>{offers}</strong>
+          <strong>{ready ? offers : '—'}</strong>
         </div>
       </section>
 
@@ -139,12 +150,12 @@ function DashboardPage() {
           </div>
 
           <span className="section-count">
-            {activeApplications.length} active
+            {ready ? `${activeApplications.length} active` : '—'}
           </span>
         </div>
 
         <div className="next-step-list">
-          {activeApplications.length === 0 ? (
+          {!ready ? null : activeApplications.length === 0 ? (
             <div className="overview-empty">
               <h3>No active applications yet.</h3>
 
@@ -157,9 +168,10 @@ function DashboardPage() {
             activeApplications
               .slice(0, 4)
               .map((application) => (
-                <article
+                <Link
                   className="next-step-item"
                   key={application._id}
+                  to={`/applications/${application._id}`}
                 >
                   <div className="next-step-company">
                     {application.company
@@ -189,10 +201,10 @@ function DashboardPage() {
                         {getNextStep(application)}
                       </span>
 
-                      <span>→</span>
+                      <span aria-hidden="true">→</span>
                     </div>
                   </div>
-                </article>
+                </Link>
               ))
           )}
         </div>
@@ -207,13 +219,13 @@ function DashboardPage() {
                 Pipeline
               </p>
 
-              <h2>Application progress</h2>
+              <h2>Current application stages</h2>
             </div>
           </div>
 
           <div className="pipeline-row">
             <div>
-              <strong>{totalApplications}</strong>
+              <strong>{ready ? appliedApplications : '—'}</strong>
               <span>Applied</span>
             </div>
 
@@ -221,7 +233,7 @@ function DashboardPage() {
 
             <div>
               <strong>
-                {interviewingApplications}
+                {ready ? interviewingApplications : '—'}
               </strong>
               <span>Interviewing</span>
             </div>
@@ -229,7 +241,7 @@ function DashboardPage() {
             <span className="pipeline-arrow">→</span>
 
             <div>
-              <strong>{offers}</strong>
+              <strong>{ready ? offers : '—'}</strong>
               <span>Offers</span>
             </div>
           </div>
@@ -239,20 +251,16 @@ function DashboardPage() {
           <div className="overview-section-heading">
             <div>
               <p className="overview-eyebrow">
-                Coming soon
+                Schedule
               </p>
 
-              <h2>Upcoming interviews</h2>
+              <h2>Interview calendar</h2>
             </div>
           </div>
 
           <div className="overview-placeholder">
-            <span>Calendar</span>
-
-            <p>
-              Scheduled interviews will appear here
-              once calendar support is connected.
-            </p>
+            <p>Plan and review interviews in your calendar.</p>
+            <Link className="overview-text-link" to="/calendar">Open calendar <span aria-hidden="true">↗</span></Link>
           </div>
         </div>
 

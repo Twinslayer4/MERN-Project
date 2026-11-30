@@ -14,13 +14,6 @@ function Header() {
       </nav>
 
       <div className="nav-actions">
-        <button
-          className="icon-button mode-toggle"
-          aria-label="Toggle light and dark mode"
-        >
-          ☾
-        </button>
-
         <Link to="/login" className="login">
           Log in
         </Link>
