@@ -202,7 +202,7 @@ export function ApplicationEditor({ styles, colors, dark, session, id, preview, 
             editable={!busy} keyboardType="url" autoCapitalize="none" autoCorrect={false} onChangeText={value => update('jobUrl', value)} />
           {token && <Button styles={styles} secondary title={busy === 'importing' ? 'Importing…' : 'Import job details'}
             disabled={Boolean(busy) || !form.jobUrl.trim()} onPress={loadPosting} />}
-          {id && /^https?:\/\//i.test(form.jobUrl) && <Button styles={styles} secondary title="Open job posting ↗"
+          {Boolean(id) && /^https?:\/\//i.test(form.jobUrl) && <Button styles={styles} secondary title="Open job posting ↗"
             disabled={Boolean(busy)} onPress={() => Linking.openURL(form.jobUrl).catch(() => setError('Could not open the job posting.'))} />}
           {fields.map(([key, label, maxLength]) => <Field key={key} styles={styles} colors={colors} label={label}
             value={form[key]} maxLength={maxLength} multiline={maxLength >= 2000} editable={!busy}
@@ -215,17 +215,17 @@ export function ApplicationEditor({ styles, colors, dark, session, id, preview, 
           <Button styles={styles} title={busy === 'saving' ? 'Saving…' : id ? 'Save changes' : 'Add application'}
             disabled={Boolean(busy)} onPress={submit} />
         </View>
-        {id && token && <Recommendations styles={styles} colors={colors} userId={session.user._id} token={token}
+        {Boolean(id && token) && <Recommendations styles={styles} colors={colors} userId={session.user._id} token={token}
           applicationId={id} descriptionSaved={Boolean(savedDescription) && form.jobDescription.trim() === savedDescription}
           onOpenResumes={onOpenResumes} />}
-        {id && token && <View style={styles.card}>
+        {Boolean(id && token) && <View style={styles.card}>
           <Text accessibilityRole="header" style={styles.sectionTitle}>Company insights</Text>
           <Button styles={styles} secondary title={busy === 'lookup' ? 'Looking up…' : 'Look up company'}
             disabled={Boolean(busy) || !form.company.trim()}
             onPress={() => run('lookup', async () => setInsights(await getCompanyInsights(form.company.trim(), token)))} />
           {insights && <Text style={styles.bodyText}>{insights.description}</Text>}
         </View>}
-        {id && <>
+        {Boolean(id) && <>
           <View style={styles.card}>
             <Text accessibilityRole="header" style={styles.sectionTitle}>Interviews</Text>
             {calendar.interviews?.filter(item => item.applicationId === id).map(item => (

@@ -1,5 +1,11 @@
 const baseUrl = process.env.EXPO_PUBLIC_API_URL?.trim().replace(/\/+$/, '');
 export const hasApi = Boolean(baseUrl);
+const invalidationListeners = new Set();
+
+export function onSessionInvalidated(listener) {
+  invalidationListeners.add(listener);
+  return () => invalidationListeners.delete(listener);
+}
 
 export class ApiError extends Error {
   constructor(message, status = 0, code) {
@@ -42,6 +48,7 @@ async function request(path, {
     }
     const data = await response.json().catch(() => null);
     if (!response.ok) {
+      if (response.status === 401 && token) invalidationListeners.forEach(listener => listener(token));
       const message = typeof data?.error === 'string' ? data.error : `The server returned ${response.status}.`;
       throw new ApiError(message, response.status, data?.code);
     }

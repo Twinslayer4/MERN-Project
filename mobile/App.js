@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator, Keyboard, KeyboardAvoidingView, Platform, Pressable,
+  ActivityIndicator, BackHandler, Keyboard, KeyboardAvoidingView, Platform, Pressable,
   RefreshControl, ScrollView, Text, View, useColorScheme, useWindowDimensions,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -10,7 +10,7 @@ import { useFonts } from 'expo-font';
 import Feather from '@expo/vector-icons/Feather';
 import { DMSans_400Regular, DMSans_600SemiBold } from '@expo-google-fonts/dm-sans';
 import { DMSerifDisplay_400Regular, DMSerifDisplay_400Regular_Italic } from '@expo-google-fonts/dm-serif-display';
-import { getProfile, hasApi, registerAccount, requestAccountEmail, signIn } from './api.mjs';
+import { getProfile, hasApi, onSessionInvalidated, registerAccount, requestAccountEmail, signIn } from './api.mjs';
 import { Button, Field } from './FormControls';
 import { AdminScreen } from './AdminScreen';
 import { AlertsScreen } from './AlertsScreen';
@@ -236,6 +236,17 @@ function Workspace({ styles, colors, session, demo, dark, onToggleTheme, ...prof
   const calendar = useInterviews(session, demo);
   const user = demo ? SAMPLE_USER : session.user;
   const displayedTab = accountPage ?? tab;
+
+  useEffect(() => {
+    if (!accountPage && !editor) return;
+    const listener = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (accountPage) setAccountPage(accountPage === 'admin' ? 'profile' : null);
+      else setEditor(null);
+      return true;
+    });
+    return () => listener.remove();
+  }, [accountPage, editor]);
+
   const openEditor = (id = '') => {
     setTab('applications');
     setEditor({ id });
@@ -356,6 +367,19 @@ function Nextstep() {
     return () => { active = false; };
   }, []);
 
+  useEffect(() => {
+    if (!session) return;
+    let expired = false;
+    return onSessionInvalidated(async token => {
+      if (token !== session.token || expired) return;
+      expired = true;
+      await SecureStore.deleteItemAsync(SESSION_KEY).catch(() => {});
+      setSession(current => current?.token === token ? null : current);
+      setMode('login');
+      setNotice('Your session expired. Sign in again to continue.');
+    });
+  }, [session]);
+
   function changeMode(value, email = '', message = '') {
     setAccountEmail(email);
     setNotice(message);
@@ -400,8 +424,8 @@ function Nextstep() {
       const user = await getProfile(session.user._id, session.token);
       setSession({ token: session.token, user });
     } catch (err) {
-      if (err.status === 401 || err.status === 404) await signOut();
-      else setNotice(err.message);
+      if (err.status === 404) await signOut();
+      else if (err.status !== 401) setNotice(err.message);
     } finally {
       setBusy(false);
     }
