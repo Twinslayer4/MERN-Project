@@ -2,6 +2,14 @@ export const INTERVIEW_TYPES = [
   'Recruiter screen', 'Technical interview', 'Behavioral interview', 'On-site interview', 'Final interview',
 ];
 
+export function interviewDateTime(date) {
+  const pad = value => String(value).padStart(2, '0');
+  return {
+    date: `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`,
+    time: `${pad(date.getHours())}:${pad(date.getMinutes())}`,
+  };
+}
+
 export function dayKey(date) {
   return `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;
 }

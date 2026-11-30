@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { deleteInterview, listInterviews, saveInterview } from './api.mjs';
 import { orderInterviews } from './calendar.mjs';
 import { exampleApplications } from './suggestionExamples';
@@ -22,14 +22,17 @@ export function useInterviews(session, demo) {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(!demo);
   const [attempt, setAttempt] = useState(0);
+  const revision = useRef(0);
+  const nextPreviewId = useRef(0);
 
   useEffect(() => {
     if (demo || !userId || !token) return;
     let current = true;
+    const startedAt = revision.current;
     setLoading(true);
     setError('');
     listInterviews(userId, token).then(items => {
-      if (current) setInterviews(items);
+      if (current && startedAt === revision.current) setInterviews(items);
     }).catch(err => {
       if (current) setError(err.status === 404 ? 'This server does not have interview scheduling yet.' : err.message);
     }).finally(() => {
@@ -44,15 +47,17 @@ export function useInterviews(session, demo) {
 
   async function save(body, id) {
     const interview = demo
-      ? { ...body, _id: id || `preview-${Date.now()}` }
+      ? { ...body, _id: id || `interview-${++nextPreviewId.current}`, startsAt: `${body.date}T${body.time}:00` }
       : await saveInterview(userId, token, body, id);
+    revision.current += 1;
     setInterviews(items => orderInterviews([...(items ?? []).filter(item => item._id !== interview._id), interview]));
     return interview;
   }
 
   async function remove(id) {
-    if (!demo) await deleteInterview(userId, token, id);
-    setInterviews(items => items.filter(item => item._id !== id));
+    if (!demo) await deleteInterview(id, token);
+    revision.current += 1;
+    setInterviews(items => items?.filter(item => item._id !== id) ?? []);
   }
 
   return { interviews, loading, error, refresh, save, remove };

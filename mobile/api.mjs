@@ -167,35 +167,37 @@ export function getCompanyInsights(name, token) {
   return request(`/api/lookup/company?name=${encodeURIComponent(name)}`, { token });
 }
 
-function interviewsPath(userId, interviewId) {
-  const path = `/api/users/${encodeURIComponent(userId)}/interviews`;
-  return interviewId ? `${path}/${encodeURIComponent(interviewId)}` : path;
+function interviewsPath(userId) {
+  return `/api/users/${encodeURIComponent(userId)}/interviews`;
 }
 
-function isInterview(value) {
-  return typeof value?._id === 'string'
-    && ['company', 'role', 'type', 'startsAt'].every(key => typeof value[key] === 'string')
-    && Number.isFinite(Date.parse(value.startsAt));
+function normalizeInterview(value) {
+  const startsAt = `${value?.date}T${value?.time}:00`;
+  if (typeof value?._id !== 'string' || !['company', 'role', 'type'].every(key => typeof value[key] === 'string')
+    || !Number.isFinite(Date.parse(startsAt))) {
+    throw new ApiError('The server returned an invalid interview.');
+  }
+  return { ...value, startsAt };
 }
 
 export async function listInterviews(userId, token) {
   const interviews = await request(interviewsPath(userId), { token });
-  if (!Array.isArray(interviews) || !interviews.every(isInterview)) {
+  if (!Array.isArray(interviews)) {
     throw new ApiError('The server did not return your interviews.');
   }
-  return interviews;
+  return interviews.map(normalizeInterview);
 }
 
 export async function saveInterview(userId, token, body, interviewId) {
-  const interview = await request(interviewsPath(userId, interviewId), {
-    token, body, method: interviewId ? 'PUT' : 'POST',
+  const path = interviewId ? `/api/interviews/${encodeURIComponent(interviewId)}` : interviewsPath(userId);
+  const interview = await request(path, {
+    token, body, method: interviewId ? 'PATCH' : 'POST',
   });
-  if (!isInterview(interview)) throw new ApiError('The server did not confirm the interview.');
-  return interview;
+  return normalizeInterview(interview);
 }
 
-export function deleteInterview(userId, token, interviewId) {
-  return request(interviewsPath(userId, interviewId), { token, method: 'DELETE' });
+export function deleteInterview(interviewId, token) {
+  return request(`/api/interviews/${encodeURIComponent(interviewId)}`, { token, method: 'DELETE' });
 }
 
 export async function generateSuggestions(userId, token, resumeId, applicationIds) {

@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Keyboard, Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { getApplication, getCompanyInsights, importJob } from './api.mjs';
 import { Button, Field } from './FormControls';
+import { InterviewRow } from './CalendarScreen';
+import { InterviewForm } from './InterviewForm';
 import { WorkspaceHeading } from './WorkspaceHeading';
 
 export const APPLICATION_STATUSES = [
@@ -93,7 +95,7 @@ function applicationForm(application = {}) {
   };
 }
 
-export function ApplicationEditor({ styles, colors, token, id, preview, applications, onClose }) {
+export function ApplicationEditor({ styles, colors, dark, token, id, preview, applications, calendar, onClose }) {
   const [form, setForm] = useState(() => applicationForm(preview));
   const [loading, setLoading] = useState(Boolean(id && token));
   const [loadError, setLoadError] = useState('');
@@ -101,6 +103,7 @@ export function ApplicationEditor({ styles, colors, token, id, preview, applicat
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [insights, setInsights] = useState(null);
+  const [interview, setInterview] = useState(null);
   const pending = useRef(false);
 
   useEffect(() => {
@@ -168,6 +171,15 @@ export function ApplicationEditor({ styles, colors, token, id, preview, applicat
     });
   }
 
+  function scheduleInterview() {
+    const company = form.company.trim();
+    const role = form.jobTitle.trim();
+    if (!company || !role) return setError('Enter a company and job title.');
+    const startsAt = new Date();
+    startsAt.setHours(startsAt.getHours() + 1, 0, 0, 0);
+    setInterview({ company, role, startsAt: startsAt.toISOString(), applicationId: id });
+  }
+
   return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
     <View style={styles.workspacePage}>
       <Button styles={styles} secondary disabled={Boolean(busy)} title="← Back to applications" onPress={onClose} />
@@ -203,8 +215,20 @@ export function ApplicationEditor({ styles, colors, token, id, preview, applicat
             onPress={() => run('lookup', async () => setInsights(await getCompanyInsights(form.company.trim(), token)))} />
           {insights && <Text style={styles.bodyText}>{insights.description}</Text>}
         </View>}
-        {id && <Button styles={styles} secondary title={busy === 'deleting' ? 'Deleting…' : 'Delete application'}
-          disabled={Boolean(busy)} onPress={confirmRemove} />}
+        {id && <>
+          <View style={styles.card}>
+            <Text accessibilityRole="header" style={styles.sectionTitle}>Interviews</Text>
+            {calendar.interviews?.filter(item => item.applicationId === id).map(item => (
+              <InterviewRow key={item._id} styles={styles} colors={colors} interview={item} showDate onPress={() => setInterview(item)} />
+            ))}
+            {!!calendar.error && <Text accessibilityRole="alert" style={styles.error}>{calendar.error}</Text>}
+            <Button styles={styles} secondary title="Schedule interview" disabled={Boolean(busy)} onPress={scheduleInterview} />
+          </View>
+          <Button styles={styles} secondary title={busy === 'deleting' ? 'Deleting…' : 'Delete application'}
+            disabled={Boolean(busy)} onPress={confirmRemove} />
+        </>}
+        {interview && <InterviewForm initial={interview} styles={styles} colors={colors} dark={dark}
+          onSave={calendar.save} onRemove={calendar.remove} onClose={() => setInterview(null)} />}
       </>}
     </View>
   </ScrollView>;

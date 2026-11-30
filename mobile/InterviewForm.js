@@ -6,7 +6,7 @@ import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/d
 import Feather from '@expo/vector-icons/Feather';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { INTERVIEW_TYPES, formatTime } from './calendar.mjs';
+import { INTERVIEW_TYPES, formatTime, interviewDateTime } from './calendar.mjs';
 import { Button, Field } from './FormControls';
 import { WorkspaceHeading } from './WorkspaceHeading';
 
@@ -42,6 +42,7 @@ export function InterviewForm({ initial, styles, colors, dark, onSave, onRemove,
   const [company, setCompany] = useState(initial.company ?? '');
   const [role, setRole] = useState(initial.role ?? '');
   const [type, setType] = useState(initial.type ?? 'Technical interview');
+  const [notes, setNotes] = useState(initial.notes ?? '');
   const [startsAt, setStartsAt] = useState(() => new Date(initial.startsAt));
   const [pending, setPending] = useState('');
   const [error, setError] = useState('');
@@ -73,7 +74,8 @@ export function InterviewForm({ initial, styles, colors, dark, onSave, onRemove,
   }
 
   function save() {
-    const values = { company: company.trim(), role: role.trim(), type, startsAt: startsAt.toISOString() };
+    const values = { company: company.trim(), role: role.trim(), type, notes: notes.trim(), ...interviewDateTime(startsAt) };
+    if (!editing && initial.applicationId) values.applicationId = initial.applicationId;
     if (!values.company || !values.role) {
       setError('Enter a company and role.');
       return;
@@ -121,6 +123,8 @@ export function InterviewForm({ initial, styles, colors, dark, onSave, onRemove,
                     styles={styles} colors={colors} dark={dark} disabled={busy} />
                   <DateTimeField mode="time" value={startsAt} onChange={changeDate}
                     styles={styles} colors={colors} dark={dark} disabled={busy} />
+                  <Field styles={styles} colors={colors} label="Interview notes" value={notes} onChangeText={setNotes}
+                    maxLength={2000} multiline editable={!busy} inputStyle={styles.multilineInput} />
                   {!!error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>{error}</Text>}
                 </View>
                 <Button styles={styles} title={pending === 'saving' ? 'Saving…' : 'Save interview'} disabled={busy} onPress={save} />

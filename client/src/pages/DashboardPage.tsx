@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getSession } from '../utils/session'
 import { apiFetch } from '../utils/api'
+import { interviewTimestamp, listInterviews, type Interview } from '../utils/interviews'
 import '../styles/overview.css'
 
 interface ApiApplication {
@@ -21,6 +22,21 @@ function DashboardPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [refresh, setRefresh] = useState(0)
+  const [interviews, setInterviews] = useState<Interview[] | null>(null)
+  const [interviewError, setInterviewError] = useState('')
+
+  useEffect(() => {
+    if (!userId) return
+    let current = true
+    listInterviews(userId).then(items => {
+      if (current) setInterviews(items)
+    }).catch((error: Error) => {
+      if (current) setInterviewError(error.message)
+    })
+    return () => { current = false }
+  }, [userId])
+
+  const upcoming = interviews?.filter(event => interviewTimestamp(event) >= Date.now()).slice(0, 3) ?? []
 
   useEffect(() => {
     let cancelled = false
@@ -250,17 +266,18 @@ function DashboardPage() {
         <div className="overview-panel">
           <div className="overview-section-heading">
             <div>
-              <p className="overview-eyebrow">
-                Schedule
-              </p>
-
-              <h2>Interview calendar</h2>
+              <h2>Upcoming interviews</h2>
             </div>
           </div>
 
           <div className="overview-placeholder">
-            <p>Plan and review interviews in your calendar.</p>
-            <Link className="overview-text-link" to="/calendar">Open calendar <span aria-hidden="true">↗</span></Link>
+            {interviewError ? <p role="alert">{interviewError}</p> : interviews === null ? <p>Loading interviews…</p> : (
+              upcoming.length ? upcoming.map(event => <p key={event._id}>
+                <strong>{event.company} · {event.role}</strong><br />
+                {new Date(interviewTimestamp(event)).toLocaleString()}
+              </p>) : <p>No upcoming interviews.</p>
+            )}
+            <Link className="overview-text-link" to="/calendar">View calendar <span aria-hidden="true">↗</span></Link>
           </div>
         </div>
 

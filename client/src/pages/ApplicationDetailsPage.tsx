@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { apiFetch } from '../utils/api'
 import { normalizeJobDescription } from '../utils/jobDescription'
+import { listInterviews, saveInterview, type Interview } from '../utils/interviews'
+import { getSession } from '../utils/session'
 import '../styles/applicationDetails.css'
 import CompanyInsights from '../components/CompanyInsights'
 import ApplicationNotes from '../components/ApplicationNotes'
@@ -21,6 +23,7 @@ interface ApiApplication {
 
 function ApplicationDetailsPage() {
   const { id } = useParams()
+  const userId = getSession()?.user._id
   const navigate = useNavigate()
 
   const [application, setApplication] = useState<ApiApplication | null>(null)
@@ -28,8 +31,14 @@ function ApplicationDetailsPage() {
   const [resumeFile, setResumeFile] = useState<File | null>(null)
   const [interviewDate, setInterviewDate] = useState('')
   const [interviewTime, setInterviewTime] = useState('')
-  const [interviewType, setInterviewType] = useState('technical')
+  const [interviewType, setInterviewType] = useState('Technical interview')
   const [interviewNotes, setInterviewNotes] = useState('')
+  const [interviews, setInterviews] = useState<Interview[]>([])
+  const [interviewError, setInterviewError] = useState('')
+  const [interviewNotice, setInterviewNotice] = useState('')
+  const [savingInterview, setSavingInterview] = useState(false)
+  const interviewPending = useRef(false)
+  const interviewRevision = useRef(0)
   const [jobDescription, setJobDescription] = useState('')
   const [savingDescription, setSavingDescription] = useState(false)
   const [descriptionError, setDescriptionError] = useState('')
@@ -69,12 +78,52 @@ function ApplicationDetailsPage() {
     loadApplication()
   }, [id])
 
+  useEffect(() => {
+    if (!userId || activeTab !== 'interviews') return
+    let current = true
+    const startedAt = interviewRevision.current
+    listInterviews(userId).then(items => {
+      if (current) setInterviews(existing => {
+        if (startedAt === interviewRevision.current) return items
+        const byId = new Map(items.map(item => [item._id, item]))
+        existing.forEach(item => { if (!byId.has(item._id)) byId.set(item._id, item) })
+        return [...byId.values()]
+      })
+    }).catch((error: Error) => { if (current) setInterviewError(error.message) })
+    return () => { current = false }
+  }, [userId, activeTab])
+
   if (!application) {
     return (
       <div className="application-details-page">
         Loading application...
       </div>
     )
+  }
+
+  const handleSaveInterview = async () => {
+    if (!userId || userId !== application.userID || !interviewDate || !interviewTime || interviewPending.current) return
+    interviewPending.current = true
+    setSavingInterview(true)
+    setInterviewError('')
+    setInterviewNotice('')
+    try {
+      const event = await saveInterview(userId, {
+        company: application.company, role: application.jobTitle, type: interviewType, date: interviewDate,
+        time: interviewTime, notes: interviewNotes, applicationId: application._id,
+      })
+      interviewRevision.current += 1
+      setInterviews(current => [...current.filter(item => item._id !== event._id), event])
+      setInterviewDate('')
+      setInterviewTime('')
+      setInterviewNotes('')
+      setInterviewNotice('Interview saved to your calendar.')
+    } catch (error) {
+      setInterviewError(error instanceof Error ? error.message : 'Could not save the interview.')
+    } finally {
+      interviewPending.current = false
+      setSavingInterview(false)
+    }
   }
 
   const formattedDate = new Date(
@@ -737,8 +786,7 @@ function ApplicationDetailsPage() {
 
                     <p>
                     Keep interview details connected to this application.
-                    Scheduled interviews will eventually appear in your
-                    calendar and notifications.
+                    Scheduled interviews appear in your calendar.
                     </p>
                 </div>
                 </div>
@@ -787,23 +835,23 @@ function ApplicationDetailsPage() {
                         setInterviewType(event.target.value)
                     }
                     >
-                    <option value="recruiter">
+                    <option>
                         Recruiter screen
                     </option>
 
-                    <option value="technical">
+                    <option>
                         Technical interview
                     </option>
 
-                    <option value="behavioral">
+                    <option>
                         Behavioral interview
                     </option>
 
-                    <option value="onsite">
+                    <option>
                         On-site interview
                     </option>
 
-                    <option value="final">
+                    <option>
                         Final interview
                     </option>
                     </select>
@@ -819,6 +867,7 @@ function ApplicationDetailsPage() {
                 <textarea
                     id="interview-notes"
                     rows={7}
+                    maxLength={2000}
                     placeholder="Topics to review, interviewer names, links, questions to ask..."
                     value={interviewNotes}
                     onChange={(event) =>
@@ -828,30 +877,18 @@ function ApplicationDetailsPage() {
                 </div>
 
                 <div className="details-tab-actions">
-                <button type="button">
-                    Save interview
+                <button type="button" onClick={handleSaveInterview}
+                  disabled={savingInterview || !interviewDate || !interviewTime || userId !== application.userID}>
+                    {savingInterview ? 'Saving…' : 'Save interview'}
                 </button>
                 </div>
 
-                <div className="interview-integration-panel">
-                <div>
-                    <p className="details-eyebrow">
-                    Connected features
-                    </p>
-
-                    <h3>Calendar & reminders</h3>
-
-                    <p>
-                    Once interview scheduling is connected to the backend,
-                    saved interviews can automatically appear in your
-                    Calendar and generate upcoming-interview alerts.
-                    </p>
-                </div>
-
-                <span className="coming-soon-badge">
-                    Coming soon
-                </span>
-                </div>
+                {interviewError && <p role="alert">{interviewError}</p>}
+                {interviewNotice && <p role="status">{interviewNotice}</p>}
+                {interviews.filter(event => event.applicationId === application._id).map(event => (
+                  <p key={event._id}>{event.type} · {event.date} · {event.time}</p>
+                ))}
+                <button type="button" onClick={() => navigate('/calendar')}>View calendar</button>
             </section>
         )}
     </div>

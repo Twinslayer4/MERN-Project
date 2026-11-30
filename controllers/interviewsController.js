@@ -1,4 +1,4 @@
-const { Interview } = require('../models');
+const { Application, Interview } = require('../models');
 
 // Reads allowed types from the model, so they're defined in one place.
 const TYPES = Interview.schema.path('type').enumValues;
@@ -56,6 +56,13 @@ function pickFields(body = {}) {
     fields.time = body.time;
   }
 
+  if (body.notes !== undefined) {
+    if (typeof body.notes !== 'string' || body.notes.trim().length > 2000) {
+      return { error: 'notes must be a string of at most 2000 characters' };
+    }
+    fields.notes = body.notes.trim();
+  }
+
   return { fields };
 }
 
@@ -93,6 +100,17 @@ exports.createInterview = async (req, res, next) => {
 
     for (const key of ['company', 'role', 'date', 'time']) {
       if (!fields[key]) return res.status(400).json({ error: `${key} is required` });
+    }
+
+    const { applicationId } = req.body;
+    if (applicationId !== undefined) {
+      if (typeof applicationId !== 'string' || !/^[a-f\d]{24}$/i.test(applicationId)) {
+        return res.status(400).json({ error: 'applicationId must be a valid application ID' });
+      }
+      if (!await Application.exists({ _id: applicationId, userID: req.userId })) {
+        return res.status(404).json({ error: 'Application not found' });
+      }
+      fields.applicationId = applicationId;
     }
 
     const interview = await Interview.create({ ...fields, userID: req.userId });

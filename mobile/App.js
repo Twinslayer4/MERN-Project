@@ -248,9 +248,9 @@ function Workspace({ styles, colors, session, demo, dark, onToggleTheme, ...prof
           onOpen={openEditor} onAdd={() => openEditor()} />
       </WorkspacePanel>
       {tab === 'applications' && editor && <View style={styles.workspacePanel}>
-        <ApplicationEditor key={editor.id} styles={styles} colors={colors} token={session?.token} id={editor.id}
+        <ApplicationEditor key={editor.id} styles={styles} colors={colors} dark={dark} token={session?.token} id={editor.id}
           preview={demo ? applications.items?.find(item => item._id === editor.id) : undefined}
-          applications={applications} onClose={() => setEditor(null)} />
+          applications={applications} calendar={calendar} onClose={() => setEditor(null)} />
       </View>}
       <WorkspacePanel styles={styles} active={tab === 'calendar'} contentStyle={styles.calendarContent}
         refreshControl={demo ? undefined : (
