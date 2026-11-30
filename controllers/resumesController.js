@@ -76,9 +76,12 @@ exports.downloadResume = async (req, res, next) => {
     const resume = await loadResume(req, res);
     if (!resume) return;
 
-    res.download(path.join(UPLOAD_DIR, resume.storedName), resume.originalName, (err) => {
+    res.download(resume.storedName, resume.originalName, {
+      root: path.resolve(UPLOAD_DIR),
+      headers: { 'Cache-Control': 'private, no-store' }
+    }, (err) => {
       if (!err || res.headersSent) return;
-      if (err.code === 'ENOENT') return res.status(404).json({ error: 'File not found on server' });
+      if (err.code === 'ENOENT' || err.status === 404) return res.status(404).json({ error: 'File not found on server' });
       next(err);
     });
   } catch (err) {
