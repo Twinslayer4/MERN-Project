@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Keyboard, Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { getApplication, getCompanyInsights, importJob } from './api.mjs';
-import { Button, Field } from './FormControls';
+import { Button, Choices, Field } from './FormControls';
 import { InterviewRow } from './CalendarScreen';
 import { InterviewForm } from './InterviewForm';
+import { Recommendations } from './Recommendations';
 import { WorkspaceHeading } from './WorkspaceHeading';
 
 export const APPLICATION_STATUSES = [
@@ -14,16 +15,6 @@ const fields = [
   ['company', 'Company', 200], ['jobTitle', 'Job title', 200], ['location', 'Location', 500],
   ['dateApplied', 'Date applied (YYYY-MM-DD)', 10], ['jobDescription', 'Job description', 10000], ['notes', 'Notes', 2000],
 ];
-
-export function Choices({ styles, label, options, value, onChange, disabled }) {
-  return <View accessibilityRole="radiogroup" accessibilityLabel={label} style={styles.overviewChoices}>
-    {options.map(([id, title]) => <Pressable key={id} accessibilityRole="radio" disabled={disabled}
-      accessibilityState={{ checked: id === value, disabled: Boolean(disabled) }} onPress={() => onChange(id)}
-      style={[styles.overviewChoice, id === value && styles.overviewChoiceSelected]}>
-      <Text style={styles.overviewChoiceLabel}>{title}</Text>
-    </Pressable>)}
-  </View>;
-}
 
 export function ApplicationRow({ styles, application, onPress }) {
   const status = APPLICATION_STATUSES.find(([id]) => id === application.status)?.[1];
@@ -95,8 +86,10 @@ function applicationForm(application = {}) {
   };
 }
 
-export function ApplicationEditor({ styles, colors, dark, token, id, preview, applications, calendar, onClose }) {
+export function ApplicationEditor({ styles, colors, dark, session, id, preview, applications, calendar, onClose, onOpenResumes }) {
+  const token = session?.token;
   const [form, setForm] = useState(() => applicationForm(preview));
+  const [savedDescription, setSavedDescription] = useState('');
   const [loading, setLoading] = useState(Boolean(id && token));
   const [loadError, setLoadError] = useState('');
   const [retry, setRetry] = useState(0);
@@ -104,6 +97,7 @@ export function ApplicationEditor({ styles, colors, dark, token, id, preview, ap
   const [error, setError] = useState('');
   const [insights, setInsights] = useState(null);
   const [interview, setInterview] = useState(null);
+  const [notice, setNotice] = useState('');
   const pending = useRef(false);
 
   useEffect(() => {
@@ -112,7 +106,10 @@ export function ApplicationEditor({ styles, colors, dark, token, id, preview, ap
     setLoading(true);
     setLoadError('');
     getApplication(id, token).then(application => {
-      if (current) setForm(applicationForm(application));
+      if (current) {
+        setForm(applicationForm(application));
+        setSavedDescription(application.jobDescription);
+      }
     }).catch(err => {
       if (current) setLoadError(err.message);
     }).finally(() => {
@@ -125,6 +122,7 @@ export function ApplicationEditor({ styles, colors, dark, token, id, preview, ap
     setForm(current => ({ ...current, [key]: value }));
     if (key === 'company') setInsights(null);
     setError('');
+    setNotice('');
   }
 
   async function run(label, operation) {
@@ -148,7 +146,15 @@ export function ApplicationEditor({ styles, colors, dark, token, id, preview, ap
       }
       input.dateApplied = dateApplied;
     }
-    return run('saving', async () => { await applications.save(input, id); onClose(); });
+    return run('saving', async () => {
+      const saved = await applications.save(input, id);
+      if (!id) onClose();
+      else {
+        setForm(applicationForm(saved));
+        setSavedDescription(saved.jobDescription);
+        setNotice('Application updated.');
+      }
+    });
   }
 
   function confirmRemove() {
@@ -205,9 +211,13 @@ export function ApplicationEditor({ styles, colors, dark, token, id, preview, ap
           <Choices styles={styles} label="Status" options={APPLICATION_STATUSES} value={form.status}
             onChange={value => update('status', value)} disabled={Boolean(busy)} />
           {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
+          {!!notice && <Text accessibilityLiveRegion="polite" style={styles.link}>{notice}</Text>}
           <Button styles={styles} title={busy === 'saving' ? 'Saving…' : id ? 'Save changes' : 'Add application'}
             disabled={Boolean(busy)} onPress={submit} />
         </View>
+        {id && token && <Recommendations styles={styles} colors={colors} userId={session.user._id} token={token}
+          applicationId={id} descriptionSaved={Boolean(savedDescription) && form.jobDescription.trim() === savedDescription}
+          onOpenResumes={onOpenResumes} />}
         {id && token && <View style={styles.card}>
           <Text accessibilityRole="header" style={styles.sectionTitle}>Company insights</Text>
           <Button styles={styles} secondary title={busy === 'lookup' ? 'Looking up…' : 'Look up company'}

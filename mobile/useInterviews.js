@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { deleteInterview, listInterviews, saveInterview } from './api.mjs';
 import { orderInterviews } from './calendar.mjs';
-import { exampleApplications } from './suggestionExamples';
+import { exampleApplications } from './previewData';
 
 function sampleInterviews() {
   return exampleApplications.slice(0, 2).map((application, index) => {

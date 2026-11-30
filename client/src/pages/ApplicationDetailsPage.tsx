@@ -7,6 +7,7 @@ import { getSession } from '../utils/session'
 import '../styles/applicationDetails.css'
 import CompanyInsights from '../components/CompanyInsights'
 import ApplicationNotes from '../components/ApplicationNotes'
+import ResumeRecommendations from '../components/ResumeRecommendations'
 
 interface ApiApplication {
   _id: string
@@ -28,7 +29,6 @@ function ApplicationDetailsPage() {
 
   const [application, setApplication] = useState<ApiApplication | null>(null)
   const [activeTab, setActiveTab] = useState('overview')
-  const [resumeFile, setResumeFile] = useState<File | null>(null)
   const [interviewDate, setInterviewDate] = useState('')
   const [interviewTime, setInterviewTime] = useState('')
   const [interviewType, setInterviewType] = useState('Technical interview')
@@ -137,22 +137,6 @@ function ApplicationDetailsPage() {
 
   const formatStatus = (status: string) => {
     return status.charAt(0).toUpperCase() + status.slice(1)
-  }
-
-  const handleResumeUpload = (
-    event: React.ChangeEvent<HTMLInputElement>
-    ) => {
-      const file = event.target.files?.[0]
-
-      if (!file) {
-          return
-      }
-
-      setResumeFile(file)
-    }
-
-  const handleRemoveResume = () => {
-    setResumeFile(null)
   }
 
   const handleSaveJobDescription = async () => {
@@ -671,108 +655,10 @@ function ApplicationDetailsPage() {
         </section>
       )}
 
-      {activeTab === 'resume' && (
-        <section className="details-section details-tab-section">
-            <div className="details-tab-heading">
-            <div>
-                <p className="details-eyebrow">
-                Documents
-                </p>
-
-                <h2>Resume</h2>
-
-                <p>
-                Attach the resume you used for this application.
-                Later, Nextstep can compare it with the job
-                description and provide tailored suggestions.
-                </p>
-            </div>
-            </div>
-
-            {!resumeFile ? (
-            <div className="resume-upload-area">
-                <div className="resume-upload-icon">
-                ↑
-                </div>
-
-                <h3>No resume attached</h3>
-
-                <p>
-                Upload the resume used for this application.
-                </p>
-
-                <label className="resume-upload-button">
-                Upload Resume
-
-                <input
-                    type="file"
-                    accept=".pdf,.doc,.docx"
-                    onChange={handleResumeUpload}
-                    className="visually-hidden"
-                />
-                </label>
-
-                <span className="resume-file-types">
-                PDF, DOC, or DOCX
-                </span>
-            </div>
-            ) : (
-            <div className="resume-file-card">
-                <div className="resume-file-icon">
-                PDF
-                </div>
-
-                <div className="resume-file-info">
-                <strong>{resumeFile.name}</strong>
-
-                <span>
-                    {(resumeFile.size / 1024).toFixed(0)} KB
-                </span>
-                </div>
-
-                <div className="resume-file-actions">
-                <label>
-                    Replace
-
-                    <input
-                    type="file"
-                    accept=".pdf,.doc,.docx"
-                    onChange={handleResumeUpload}
-                    className="visually-hidden"
-                    />
-                </label>
-
-                <button
-                    type="button"
-                    onClick={handleRemoveResume}
-                >
-                    Remove
-                </button>
-                </div>
-            </div>
-            )}
-
-            <div className="resume-analysis-panel">
-            <div>
-                <p className="details-eyebrow">
-                Resume analysis
-                </p>
-
-                <h3>Tailored feedback</h3>
-
-                <p>
-                Once resume analysis is connected, this section
-                can show match score, missing skills, and ways to
-                improve your resume for this company.
-                </p>
-            </div>
-
-            <span className="coming-soon-badge">
-                Coming soon
-            </span>
-            </div>
-        </section>
-        )}
+      {activeTab === 'resume' && userId === application.userID && (
+        <ResumeRecommendations key={application._id} userId={userId} applicationId={application._id}
+          descriptionSaved={Boolean(application.jobDescription?.trim())} />
+      )}
 
         {activeTab === 'interviews' && (
             <section className="details-section details-tab-section">

@@ -1,9 +1,6 @@
 const baseUrl = process.env.EXPO_PUBLIC_API_URL?.trim().replace(/\/+$/, '');
 export const hasApi = Boolean(baseUrl);
 
-const suggestionsPath = process.env.EXPO_PUBLIC_SUGGESTIONS_PATH?.trim();
-export const hasSuggestionsApi = hasApi && Boolean(suggestionsPath?.startsWith('/api/'));
-
 export class ApiError extends Error {
   constructor(message, status = 0, code) {
     super(message);
@@ -124,7 +121,6 @@ function normalizeApplication(application) {
     location: application.location ?? '',
     jobUrl: application.jobUrl ?? '',
     dateApplied: application.dateApplied ?? '',
-    hasJobDescription: Boolean(jobDescription),
   };
 }
 
@@ -223,18 +219,20 @@ export function searchJobMatches(token) {
   return request('/api/job-matching/search', { token, timeoutMs: 60000 });
 }
 
-export async function generateSuggestions(userId, token, resumeId, applicationIds) {
-  if (!hasSuggestionsApi) throw new ApiError('Live suggestions are unavailable.');
-
-  const path = suggestionsPath.replaceAll(':userId', encodeURIComponent(userId));
-  const { suggestions } = await request(path, { token, body: { resumeId, applicationIds }, timeoutMs: 60000 });
-  if (!Array.isArray(suggestions) || suggestions.some(suggestion => (
-    typeof suggestion?.category !== 'string' || typeof suggestion.title !== 'string'
-    || typeof suggestion.rationale !== 'string' || !Array.isArray(suggestion.nextSteps)
-    || suggestion.nextSteps.some(step => typeof step !== 'string')
-  ))) {
-    throw new ApiError('The server did not return usable suggestions.');
+export async function getRecommendations(token, resumeId, applicationId) {
+  const path = `/api/recommendations/${encodeURIComponent(resumeId)}?applicationId=${encodeURIComponent(applicationId)}`;
+  try {
+    const { recommendations } = await request(path, { token });
+    return recommendations;
+  } catch (error) {
+    if (error.status === 404) return null;
+    throw error;
   }
+}
 
-  return suggestions;
+export async function generateRecommendations(token, resumeId, applicationId) {
+  const { recommendations } = await request('/api/recommendations/analyze', {
+    token, body: { resumeId, applicationId }, timeoutMs: 120000,
+  });
+  return recommendations;
 }

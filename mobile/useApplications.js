@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createApplication, deleteApplication, listApplications, updateApplication } from './api.mjs';
-import { exampleApplications } from './suggestionExamples';
+import { exampleApplications } from './previewData';
 
 export function useApplications(session, demo) {
   const userId = session?.user._id;

@@ -1,8 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, Text, View } from 'react-native';
 import { createJobAlert, deleteJobAlert, loadAlerts, markAlertRead, searchJobMatches } from './api.mjs';
-import { Choices } from './ApplicationsScreen';
-import { Button, Field } from './FormControls';
+import { Button, Choices, Field } from './FormControls';
 import { WorkspaceHeading } from './WorkspaceHeading';
 
 const frequencies = [['instant', 'Instant'], ['daily', 'Daily digest'], ['weekly', 'Weekly digest']];

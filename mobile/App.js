@@ -256,9 +256,10 @@ function Workspace({ styles, colors, session, demo, dark, onToggleTheme, ...prof
           onOpen={openEditor} onAdd={() => openEditor()} />
       </WorkspacePanel>
       {tab === 'applications' && editor && <View style={displayedTab === 'applications' ? styles.workspacePanel : styles.hidden}>
-        <ApplicationEditor key={editor.id} styles={styles} colors={colors} dark={dark} token={session?.token} id={editor.id}
+        <ApplicationEditor key={editor.id} styles={styles} colors={colors} dark={dark} session={session} id={editor.id}
           preview={demo ? applications.items?.find(item => item._id === editor.id) : undefined}
-          applications={applications} calendar={calendar} onClose={() => setEditor(null)} />
+          applications={applications} calendar={calendar} onClose={() => setEditor(null)}
+          onOpenResumes={() => { setEditor(null); setTab('resumes'); }} />
       </View>}
       <WorkspacePanel styles={styles} active={displayedTab === 'calendar'} contentStyle={styles.calendarContent}
         refreshControl={demo ? undefined : (

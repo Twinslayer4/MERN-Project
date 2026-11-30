@@ -11,6 +11,16 @@ export function Button({ styles, title, onPress, secondary, disabled }) {
   );
 }
 
+export function Choices({ styles, label, options, value, onChange, disabled }) {
+  return <View accessibilityRole="radiogroup" accessibilityLabel={label} style={styles.overviewChoices}>
+    {options.map(([id, title]) => <Pressable key={id} accessibilityRole="radio" disabled={disabled}
+      accessibilityState={{ checked: id === value, disabled: Boolean(disabled) }} onPress={() => onChange(id)}
+      style={[styles.overviewChoice, id === value && styles.overviewChoiceSelected]}>
+      <Text style={styles.overviewChoiceLabel}>{title}</Text>
+    </Pressable>)}
+  </View>;
+}
+
 export function Field({ colors, styles, label, password, inputStyle, ...props }) {
   const [focused, setFocused] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
