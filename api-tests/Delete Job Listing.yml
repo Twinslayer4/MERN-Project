@@ -1,0 +1,21 @@
+info:
+  name: Delete Job Listing
+  type: http
+  seq: 48
+
+http:
+  method: DELETE
+  url: "{{baseURL}}/api/job-matching/{{jobID}}"
+  auth: inherit
+
+runtime:
+  variables:
+    - name: jobID
+      value: 6b0cd4d78b78048373304059
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

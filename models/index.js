@@ -4,6 +4,9 @@ const Application = require('./applicationStatus')
 const Resume = require('./resume');
 const Recommendation = require('./recommendation');
 const Interview = require('./interview');
+const JobAlert = require('./jobAlert');
+const Notification  = require('./notifications');
+const MatchedJob = require('./jobMatch');
 
 module.exports = {
     User,
@@ -11,7 +14,10 @@ module.exports = {
     Application,
     Resume,
     Recommendation,
-    Interview
+    Interview,
+    JobAlert,
+    Notification,
+    MatchedJob
 };
 
 

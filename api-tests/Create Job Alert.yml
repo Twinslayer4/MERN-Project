@@ -1,0 +1,31 @@
+info:
+  name: Create Job Alert
+  type: http
+  seq: 40
+
+http:
+  method: POST
+  url: "{{baseURL}}/api/alerts/jobs"
+  body:
+    type: json
+    data: |-
+      {
+        "role": "Intern",
+        "location": "Orlando",
+        "frequency": "instant"
+      }
+  auth:
+    type: bearer
+    token: "{{token}}"
+
+runtime:
+  scripts:
+    - type: after-response
+      code: bru.setVar("alertId", res.getBody()._id);
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

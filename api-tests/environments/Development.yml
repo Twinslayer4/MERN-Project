@@ -1,7 +1,7 @@
 name: Development
 variables:
   - name: baseURL
-    value: http://localhost:5000
+    value: http://localhost:5050
   - name: login
     value: johnaedo
   - name: password
