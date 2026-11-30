@@ -13,21 +13,24 @@ import { DMSerifDisplay_400Regular, DMSerifDisplay_400Regular_Italic } from '@ex
 import { getProfile, hasApi, registerAccount, requestAccountEmail, signIn } from './api.mjs';
 import { Button, Field } from './FormControls';
 import { CalendarScreen } from './CalendarScreen';
-import { HomeScreen } from './HomeScreen';
+import { ApplicationEditor, ApplicationsScreen } from './ApplicationsScreen';
+import { OverviewScreen } from './OverviewScreen';
 import { ResumeSection } from './ResumeSection';
 import { SuggestionsScreen } from './SuggestionsScreen';
 import { WorkspaceHeading } from './WorkspaceHeading';
 import { makeStyles, palette } from './theme';
 import { useInterviews } from './useInterviews';
+import { useApplications } from './useApplications';
 
 const SESSION_KEY = 'nextstep.mobile.session';
 const SAMPLE_USER = {
   firstName: 'Jamie', lastName: 'Demo', login: 'jamie.demo', email: 'jamie@example.com',
 };
 const WORKSPACE_TABS = [
-  ['home', 'Home', 'home'],
-  ['calendar', 'Calendar', 'calendar'],
+  ['overview', 'Overview', 'home'],
+  ['applications', 'Applications', 'briefcase'],
   ['resumes', 'Resumes', 'file-text'],
+  ['calendar', 'Calendar', 'calendar'],
   ['suggestions', 'Suggestions', 'star'],
   ['profile', 'Profile', 'user'],
 ];
@@ -217,21 +220,38 @@ function WorkspacePanel({ styles, active, children, contentStyle, refreshControl
 }
 
 function Workspace({ styles, colors, session, demo, dark, onToggleTheme, ...profileProps }) {
-  const [tab, setTab] = useState('home');
+  const [tab, setTab] = useState('overview');
+  const [editor, setEditor] = useState(null);
   const { width } = useWindowDimensions();
+  const applications = useApplications(session, demo);
   const calendar = useInterviews(session, demo);
   const user = demo ? SAMPLE_USER : session.user;
+  const openEditor = (id = '') => {
+    setTab('applications');
+    setEditor({ id });
+  };
 
   return (
     <>
       <SafeAreaView edges={['top']} style={styles.workspaceChrome}>
         <AppHeader styles={styles} dark={dark} onToggleTheme={onToggleTheme} workspace />
       </SafeAreaView>
-      <WorkspacePanel styles={styles} active={tab === 'home'}>
-        <HomeScreen styles={styles} colors={colors} firstName={user.firstName} session={session}
-          demo={demo} dark={dark} active={tab === 'home'}
-          calendar={calendar} onOpenCalendar={() => setTab('calendar')} />
+      <WorkspacePanel styles={styles} active={tab === 'overview'}>
+        <OverviewScreen styles={styles} colors={colors} firstName={user.firstName} demo={demo}
+          applications={applications} calendar={calendar} onOpenCalendar={() => setTab('calendar')}
+          onOpenApplications={() => setTab('applications')} onOpenApplication={openEditor} onAdd={() => openEditor()} />
       </WorkspacePanel>
+      <WorkspacePanel styles={styles} active={tab === 'applications' && !editor}
+        refreshControl={demo ? undefined : <RefreshControl refreshing={applications.loading}
+          onRefresh={applications.refresh} tintColor={colors.accent} colors={[colors.accent]} />}>
+        <ApplicationsScreen styles={styles} colors={colors} applications={applications}
+          onOpen={openEditor} onAdd={() => openEditor()} />
+      </WorkspacePanel>
+      {tab === 'applications' && editor && <View style={styles.workspacePanel}>
+        <ApplicationEditor key={editor.id} styles={styles} colors={colors} token={session?.token} id={editor.id}
+          preview={demo ? applications.items?.find(item => item._id === editor.id) : undefined}
+          applications={applications} onClose={() => setEditor(null)} />
+      </View>}
       <WorkspacePanel styles={styles} active={tab === 'calendar'} contentStyle={styles.calendarContent}
         refreshControl={demo ? undefined : (
           <RefreshControl refreshing={calendar.loading && calendar.interviews !== null}
@@ -256,7 +276,7 @@ function Workspace({ styles, colors, session, demo, dark, onToggleTheme, ...prof
             const selected = tab === id;
             return (
               <Pressable key={id} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected }}
-                onPress={() => setTab(id)}
+                onPress={() => { setEditor(null); setTab(id); }}
                 style={({ pressed }) => [styles.workspaceTab, pressed && styles.workspaceTabPressed]}>
                 <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
                   style={[styles.workspaceTabIconFrame, selected && styles.workspaceTabSelected]}>

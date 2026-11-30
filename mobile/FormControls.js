@@ -11,7 +11,7 @@ export function Button({ styles, title, onPress, secondary, disabled }) {
   );
 }
 
-export function Field({ colors, styles, label, password, ...props }) {
+export function Field({ colors, styles, label, password, inputStyle, ...props }) {
   const [focused, setFocused] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   return (
@@ -21,7 +21,7 @@ export function Field({ colors, styles, label, password, ...props }) {
         <TextInput {...props} accessibilityLabel={label} placeholderTextColor={colors.muted}
           secureTextEntry={password && !showPassword}
           onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
-          style={[styles.input, focused && styles.focused, password && styles.passwordInput]} />
+          style={[styles.input, focused && styles.focused, password && styles.passwordInput, inputStyle]} />
         {password && (
           <Pressable accessibilityRole="button" accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
             onPress={() => setShowPassword(!showPassword)} style={styles.passwordToggle}>

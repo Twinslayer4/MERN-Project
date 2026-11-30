@@ -111,7 +111,12 @@ function normalizeApplication(application) {
       : 'Untitled application',
     company: typeof application.company === 'string' ? application.company : '',
     status: typeof application.status === 'string' ? application.status.trim().toLowerCase() : '',
-    hasJobDescription: Boolean(jobDescription) || application.hasJobDescription === true,
+    jobDescription,
+    notes: application.notes ?? '',
+    location: application.location ?? '',
+    jobUrl: application.jobUrl ?? '',
+    dateApplied: application.dateApplied ?? '',
+    hasJobDescription: Boolean(jobDescription),
   };
 }
 
@@ -128,6 +133,30 @@ export async function createApplication(userId, token, body) {
   const application = await request(applicationsPath(userId), { token, body });
   if (typeof application._id !== 'string') throw new ApiError('The server did not confirm the application.');
   return normalizeApplication(application);
+}
+
+export async function getApplication(id, token) {
+  const application = await request(`/api/applications/${encodeURIComponent(id)}`, { token });
+  if (application._id !== id) throw new ApiError('The server did not return the application.');
+  return normalizeApplication(application);
+}
+
+export async function updateApplication(id, token, body) {
+  const application = await request(`/api/applications/${encodeURIComponent(id)}`, { method: 'PATCH', token, body });
+  if (application._id !== id) throw new ApiError('The server did not confirm the application update.');
+  return normalizeApplication(application);
+}
+
+export function deleteApplication(id, token) {
+  return request(`/api/applications/${encodeURIComponent(id)}`, { method: 'DELETE', token });
+}
+
+export function importJob(url, token) {
+  return request('/api/lookup/job', { token, body: { url } });
+}
+
+export function getCompanyInsights(name, token) {
+  return request(`/api/lookup/company?name=${encodeURIComponent(name)}`, { token });
 }
 
 function interviewsPath(userId, interviewId) {

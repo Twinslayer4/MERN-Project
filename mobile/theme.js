@@ -76,6 +76,7 @@ export function makeStyles(c, fonts) {
     label: { color: c.ink, fontFamily: semibold, fontSize: 13, marginBottom: 7 },
     input: { color: c.ink, backgroundColor: c.field, borderWidth: 1, borderColor: c.line, borderRadius: 9, minHeight: 50, paddingHorizontal: 12, paddingVertical: 10, fontFamily: body, fontSize: 16 },
     focused: { borderColor: c.accent },
+    multilineInput: { minHeight: 100, textAlignVertical: 'top' },
     row: { flexDirection: 'row', gap: 10 },
     column: { flex: 1 },
     password: { position: 'relative', justifyContent: 'center' },
