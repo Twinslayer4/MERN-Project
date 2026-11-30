@@ -12,11 +12,11 @@ import { DMSans_400Regular, DMSans_600SemiBold } from '@expo-google-fonts/dm-san
 import { DMSerifDisplay_400Regular, DMSerifDisplay_400Regular_Italic } from '@expo-google-fonts/dm-serif-display';
 import { getProfile, hasApi, registerAccount, requestAccountEmail, signIn } from './api.mjs';
 import { Button, Field } from './FormControls';
+import { AlertsScreen } from './AlertsScreen';
 import { CalendarScreen } from './CalendarScreen';
 import { ApplicationEditor, ApplicationsScreen } from './ApplicationsScreen';
 import { OverviewScreen } from './OverviewScreen';
 import { ResumeSection } from './ResumeSection';
-import { SuggestionsScreen } from './SuggestionsScreen';
 import { WorkspaceHeading } from './WorkspaceHeading';
 import { makeStyles, palette } from './theme';
 import { useInterviews } from './useInterviews';
@@ -31,8 +31,7 @@ const WORKSPACE_TABS = [
   ['applications', 'Applications', 'briefcase'],
   ['resumes', 'Resumes', 'file-text'],
   ['calendar', 'Calendar', 'calendar'],
-  ['suggestions', 'Suggestions', 'star'],
-  ['profile', 'Profile', 'user'],
+  ['alerts', 'Alerts', 'bell'],
 ];
 
 const validEmail = value => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
@@ -160,12 +159,13 @@ function AuthScreen({ mode, changeMode, colors, styles, onSession, onPreview, in
   );
 }
 
-function Profile({ styles, user, demo, notice, busy, onRefresh, onSignOut }) {
+function Profile({ styles, user, demo, notice, busy, onRefresh, onSignOut, onClose }) {
   const displayName = [user.firstName, user.lastName].filter(Boolean).join(' ') || user.login || 'Nextstep member';
   const initials = displayName.split(/\s+/).slice(0, 2).map(part => part[0]?.toUpperCase()).join('');
   return (
     <View style={styles.workspacePage}>
       <WorkspaceHeading styles={styles} title="Profile" description={demo ? 'You’re viewing a sample account.' : undefined} />
+      <Button secondary styles={styles} title="← Back to workspace" onPress={onClose} />
       <View style={styles.card}>
         <View style={styles.profileHead}>
           <View style={styles.avatar}><Text style={styles.initials}>{initials}</Text></View>
@@ -182,12 +182,12 @@ function Profile({ styles, user, demo, notice, busy, onRefresh, onSignOut }) {
       </View>
       {!!notice && <Text accessibilityLiveRegion="polite" style={styles.bodyText}>{notice}</Text>}
       {!demo && <Button secondary styles={styles} disabled={busy} title="Refresh profile" onPress={onRefresh} />}
-      <Button secondary styles={styles} disabled={busy} title={demo ? 'Back to sign in' : 'Sign out'} onPress={onSignOut} />
+      <Button secondary styles={styles} disabled={busy} title={demo ? 'Back to sign in' : 'Log out'} onPress={onSignOut} />
     </View>
   );
 }
 
-function AppHeader({ styles, dark, onToggleTheme, workspace }) {
+function AppHeader({ styles, dark, onToggleTheme, workspace, onAccount }) {
   return (
     <View style={[styles.content, styles.headerContent]}>
       <View style={styles.header}>
@@ -200,10 +200,16 @@ function AppHeader({ styles, dark, onToggleTheme, workspace }) {
             {workspace && <Text style={styles.workspaceSubtitle}>Career workspace</Text>}
           </View>
         </View>
-        <Pressable accessibilityRole="button" accessibilityLabel={dark ? 'Switch to light mode' : 'Switch to dark mode'}
-          style={[styles.themeButton, workspace && styles.workspaceThemeButton]} onPress={onToggleTheme}>
-          <Text style={[styles.themeIcon, workspace && styles.workspaceWordmark]}>{dark ? '☀' : '☾'}</Text>
-        </Pressable>
+        <View style={styles.row}>
+          <Pressable accessibilityRole="button" accessibilityLabel={dark ? 'Switch to light mode' : 'Switch to dark mode'}
+            style={[styles.themeButton, workspace && styles.workspaceThemeButton]} onPress={onToggleTheme}>
+            <Text style={[styles.themeIcon, workspace && styles.workspaceWordmark]}>{dark ? '☀' : '☾'}</Text>
+          </Pressable>
+          {workspace && <Pressable accessibilityRole="button" accessibilityLabel="Account menu"
+            style={[styles.themeButton, styles.workspaceThemeButton]} onPress={onAccount}>
+            <Feather name="user" size={19} style={styles.workspaceWordmark} />
+          </Pressable>}
+        </View>
       </View>
     </View>
   );
@@ -221,11 +227,13 @@ function WorkspacePanel({ styles, active, children, contentStyle, refreshControl
 
 function Workspace({ styles, colors, session, demo, dark, onToggleTheme, ...profileProps }) {
   const [tab, setTab] = useState('overview');
+  const [accountOpen, setAccountOpen] = useState(false);
   const [editor, setEditor] = useState(null);
   const { width } = useWindowDimensions();
   const applications = useApplications(session, demo);
   const calendar = useInterviews(session, demo);
   const user = demo ? SAMPLE_USER : session.user;
+  const displayedTab = accountOpen ? 'profile' : tab;
   const openEditor = (id = '') => {
     setTab('applications');
     setEditor({ id });
@@ -234,49 +242,48 @@ function Workspace({ styles, colors, session, demo, dark, onToggleTheme, ...prof
   return (
     <>
       <SafeAreaView edges={['top']} style={styles.workspaceChrome}>
-        <AppHeader styles={styles} dark={dark} onToggleTheme={onToggleTheme} workspace />
+        <AppHeader styles={styles} dark={dark} onToggleTheme={onToggleTheme} workspace onAccount={() => setAccountOpen(value => !value)} />
       </SafeAreaView>
-      <WorkspacePanel styles={styles} active={tab === 'overview'}>
+      <WorkspacePanel styles={styles} active={displayedTab === 'overview'}>
         <OverviewScreen styles={styles} colors={colors} firstName={user.firstName} demo={demo}
           applications={applications} calendar={calendar} onOpenCalendar={() => setTab('calendar')}
           onOpenApplications={() => setTab('applications')} onOpenApplication={openEditor} onAdd={() => openEditor()} />
       </WorkspacePanel>
-      <WorkspacePanel styles={styles} active={tab === 'applications' && !editor}
+      <WorkspacePanel styles={styles} active={displayedTab === 'applications' && !editor}
         refreshControl={demo ? undefined : <RefreshControl refreshing={applications.loading}
           onRefresh={applications.refresh} tintColor={colors.accent} colors={[colors.accent]} />}>
         <ApplicationsScreen styles={styles} colors={colors} applications={applications}
           onOpen={openEditor} onAdd={() => openEditor()} />
       </WorkspacePanel>
-      {tab === 'applications' && editor && <View style={styles.workspacePanel}>
+      {tab === 'applications' && editor && <View style={displayedTab === 'applications' ? styles.workspacePanel : styles.hidden}>
         <ApplicationEditor key={editor.id} styles={styles} colors={colors} dark={dark} token={session?.token} id={editor.id}
           preview={demo ? applications.items?.find(item => item._id === editor.id) : undefined}
           applications={applications} calendar={calendar} onClose={() => setEditor(null)} />
       </View>}
-      <WorkspacePanel styles={styles} active={tab === 'calendar'} contentStyle={styles.calendarContent}
+      <WorkspacePanel styles={styles} active={displayedTab === 'calendar'} contentStyle={styles.calendarContent}
         refreshControl={demo ? undefined : (
           <RefreshControl refreshing={calendar.loading && calendar.interviews !== null}
             onRefresh={calendar.refresh} tintColor={colors.accent} colors={[colors.accent]} />
         )}>
         <CalendarScreen styles={styles} colors={colors} dark={dark} demo={demo} calendar={calendar} />
       </WorkspacePanel>
-      <WorkspacePanel styles={styles} active={tab === 'resumes'}>
+      <WorkspacePanel styles={styles} active={displayedTab === 'resumes'}>
         <ResumeSection styles={styles} colors={colors} session={session} demo={demo} disabled={profileProps.busy} />
       </WorkspacePanel>
-      <WorkspacePanel styles={styles} active={tab === 'suggestions'}>
-        <SuggestionsScreen styles={styles} colors={colors} session={session} demo={demo} active={tab === 'suggestions'}
-          onOpenResumes={() => setTab('resumes')} />
+      <WorkspacePanel styles={styles} active={displayedTab === 'alerts'}>
+        <AlertsScreen styles={styles} colors={colors} token={session?.token} active={displayedTab === 'alerts'} />
       </WorkspacePanel>
-      <WorkspacePanel styles={styles} active={tab === 'profile'}>
-        <Profile {...profileProps} styles={styles} demo={demo} user={user} />
+      <WorkspacePanel styles={styles} active={displayedTab === 'profile'}>
+        <Profile {...profileProps} styles={styles} demo={demo} user={user} onClose={() => setAccountOpen(false)} />
       </WorkspacePanel>
       <SafeAreaView edges={['bottom']} style={styles.workspaceNav}>
         <View accessibilityRole="tablist" accessibilityLabel="Workspace navigation"
           style={[styles.workspaceTabs, width <= 360 && styles.compactWorkspaceTabs]}>
           {WORKSPACE_TABS.map(([id, label, icon]) => {
-            const selected = tab === id;
+            const selected = displayedTab === id;
             return (
               <Pressable key={id} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected }}
-                onPress={() => { setEditor(null); setTab(id); }}
+                onPress={() => { setAccountOpen(false); setEditor(null); setTab(id); }}
                 style={({ pressed }) => [styles.workspaceTab, pressed && styles.workspaceTabPressed]}>
                 <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
                   style={[styles.workspaceTabIconFrame, selected && styles.workspaceTabSelected]}>

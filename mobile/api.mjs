@@ -200,6 +200,29 @@ export function deleteInterview(interviewId, token) {
   return request(`/api/interviews/${encodeURIComponent(interviewId)}`, { token, method: 'DELETE' });
 }
 
+export async function loadAlerts(token) {
+  const [notifications, alerts, { matchedJobs }] = await Promise.all([
+    request('/api/alerts', { token }), request('/api/alerts/jobs', { token }), request('/api/job-matching', { token }),
+  ]);
+  return { notifications, alerts, matchedJobs };
+}
+
+export function createJobAlert(token, body) {
+  return request('/api/alerts/jobs', { token, body });
+}
+
+export function deleteJobAlert(token, id) {
+  return request(`/api/alerts/jobs/${encodeURIComponent(id)}`, { token, method: 'DELETE' });
+}
+
+export function markAlertRead(token, id) {
+  return request(`/api/alerts/${encodeURIComponent(id)}/read`, { token, method: 'PATCH' });
+}
+
+export function searchJobMatches(token) {
+  return request('/api/job-matching/search', { token, timeoutMs: 60000 });
+}
+
 export async function generateSuggestions(userId, token, resumeId, applicationIds) {
   if (!hasSuggestionsApi) throw new ApiError('Live suggestions are unavailable.');
 
