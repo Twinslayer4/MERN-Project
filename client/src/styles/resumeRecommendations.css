@@ -1,0 +1,32 @@
+.resume-feedback { color: #17251f; }
+.resume-feedback-form { display: flex; flex-direction: column; gap: 10px; margin-top: 24px; }
+.resume-feedback-form label { color: #465b50; font-size: 13px; font-weight: 600; }
+.resume-feedback-form select { box-sizing: border-box; width: 100%; min-width: 0; padding: 12px 14px; border: 1px solid #c4cbc3; border-radius: 9px; background: #fff; color: #17251f; font: inherit; }
+.resume-feedback-button { align-self: flex-end; border: 0; border-radius: 9px; padding: 11px 16px; background: #17251f; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+.resume-feedback-button:hover:not(:disabled) { background: #294736; }
+.resume-feedback-button:disabled { background: #65716b; cursor: not-allowed; }
+.resume-feedback :where(button, select, a):focus-visible { outline: 3px solid #42604a; outline-offset: 3px; }
+.resume-feedback-hint { margin: 8px 0; color: #526259; font-size: 13px; line-height: 1.6; }
+.resume-feedback-notice, .resume-feedback-error { margin: 16px 0; padding: 12px 14px; border-radius: 9px; line-height: 1.6; font-size: 14px; overflow-wrap: anywhere; }
+.resume-feedback-notice { background: #eef0e8; color: #334a3b; border: 1px solid #d4d8cd; }
+.resume-feedback-notice p { margin: 0 0 8px; }
+.resume-feedback-notice a { color: #294736; font-weight: 600; text-decoration: underline; }
+.resume-feedback-error { background: #fff0ed; border: 1px solid #e5c5be; color: #842f2f; }
+.resume-feedback-results { display: grid; gap: 14px; margin-top: 28px; border-top: 1px solid #dcded7; padding-top: 22px; }
+.resume-feedback-results-heading h3 { margin: 0; font-size: 20px; }
+.resume-feedback-results-heading p { margin: 6px 0 0; color: #526259; font-size: 13px; }
+.resume-feedback-card { min-width: 0; padding: 18px; border: 1px solid #dcded7; border-radius: 12px; background: #fff; overflow-wrap: anywhere; }
+.resume-feedback-card h3 { margin: 0 0 10px; font-size: 16px; color: #17251f; }
+.resume-feedback-card p { margin: 0; font-size: 14px; line-height: 1.65; color: #46554c; }
+.resume-feedback-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.resume-feedback-skills { display: flex; flex-wrap: wrap; list-style: none; padding: 0; margin: 0; gap: 7px; }
+.resume-feedback-skills li { padding: 5px 10px; border-radius: 15px; font-size: 12px; line-height: 1.5; max-width: 100%; }
+.resume-feedback-skills.matched li { color: #294736; background: #e4ebdf; }
+.resume-feedback-skills.missing li { color: #654b16; background: #f5ebce; }
+.resume-feedback-suggestions { margin: 0; padding-left: 24px; color: #334a3b; font-size: 14px; line-height: 1.65; }
+.resume-feedback-suggestions li + li { margin-top: 10px; }
+@media (max-width: 600px) {
+  .resume-feedback-grid { grid-template-columns: 1fr; }
+  .resume-feedback-form .resume-feedback-button { width: 100%; }
+  .resume-feedback-card { padding: 14px; }
+}

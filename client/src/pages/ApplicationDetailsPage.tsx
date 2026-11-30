@@ -635,7 +635,7 @@ function ApplicationDetailsPage() {
               >
                 {savingDescription
                   ? 'Saving...'
-                  : 'Save job Description'}
+                  : 'Save Job Description'}
               </button>
             </div>
         </section>
@@ -757,10 +757,54 @@ function ApplicationDetailsPage() {
 
                 {interviewError && <p role="alert">{interviewError}</p>}
                 {interviewNotice && <p role="status">{interviewNotice}</p>}
-                {interviews.filter(event => event.applicationId === application._id).map(event => (
-                  <p key={event._id}>{event.type} · {event.date} · {event.time}</p>
-                ))}
-                <button type="button" onClick={() => navigate('/calendar')}>View calendar</button>
+                {interviews.some(event => event.applicationId === application._id) && (
+                <div className="scheduled-interviews">
+                  <h3>Scheduled Interviews</h3>
+
+                  {interviews
+                    .filter(event => event.applicationId === application._id)
+                    .map(event => {
+                      const date = new Date(`${event.date}T${event.time}:00`)
+
+                      return (
+                        <div className="scheduled-interview-card" key={event._id}>
+                          <div className="scheduled-interview-date">
+                            <strong>{date.getDate()}</strong>
+                            <span>
+                              {date.toLocaleDateString('en-US', { month: 'short' })}
+                            </span>
+                          </div>
+
+                          <div className="scheduled-interview-info">
+                            <strong>{event.type}</strong>
+
+                            <span>
+                              {date.toLocaleDateString('en-US', {
+                                weekday: 'long',
+                                month: 'long',
+                                day: 'numeric',
+                                year: 'numeric'
+                              })}
+                            </span>
+
+                            <span className="scheduled-interview-time">
+                              {date.toLocaleTimeString('en-US', {
+                                hour: 'numeric',
+                                minute: '2-digit',
+                                hour12: true
+                              })}
+                            </span>
+                          </div>
+                        </div>
+                      )
+                    })}
+                </div>
+              )}
+                <div className="details-tab-actions">
+                  <button type="button" onClick={() => navigate('/calendar')}>
+                    View Calendar
+                  </button>
+                </div>
             </section>
         )}
     </div>

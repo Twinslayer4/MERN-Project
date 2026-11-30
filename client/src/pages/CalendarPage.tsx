@@ -108,7 +108,7 @@ function CalendarPage() {
         eventDate.getMonth() === month &&
         eventDate.getFullYear() === year
       )
-    })
+    }).sort((a, b) => interviewTimestamp(a) - interviewTimestamp(b))
   }
 
   const handlePreviousMonth = () => {
@@ -156,7 +156,7 @@ function CalendarPage() {
   }
 
   const handleEditInterview = (event: Interview) => {
-    if (pending.current) return
+    if (pending.current || loading || loadError) return
     setEditingInterviewId(event._id)
     setActionError('')
 
@@ -295,6 +295,7 @@ function CalendarPage() {
                 id="calendar-company"
                 type="text"
                 placeholder="Microsoft"
+                maxLength={200}
                 value={newInterview.company}
                 onChange={(event) =>
                   setNewInterview({
@@ -314,6 +315,7 @@ function CalendarPage() {
                 id="calendar-role"
                 type="text"
                 placeholder="Software Engineering Intern"
+                maxLength={200}
                 value={newInterview.role}
                 onChange={(event) =>
                   setNewInterview({
@@ -390,6 +392,7 @@ function CalendarPage() {
             </div>
           </fieldset>
 
+          <p className="calendar-time-note">Dates and times are shown in your local time.</p>
           {actionError && <p role="alert">{actionError}</p>}
 
           <div className="calendar-schedule-actions">
@@ -511,6 +514,7 @@ function CalendarPage() {
                         className="calendar-event"
                         key={event._id}
                         onClick={() => handleEditInterview(event)}
+                        disabled={busy || loading || Boolean(loadError)}
                       >
                         <strong>
                           {event.company}
@@ -542,7 +546,9 @@ function CalendarPage() {
 
           <div className="upcoming-interview-list">
 
-            {upcomingInterviews.length === 0 && (
+            {loading && <p role="status">Loading upcoming interviews…</p>}
+            {!loading && loadError && <p>Upcoming interviews could not be loaded. Use Retry above.</p>}
+            {!loading && !loadError && upcomingInterviews.length === 0 && (
               <div className="calendar-empty-state">
                 <h3>No upcoming interviews</h3>
 
@@ -553,12 +559,13 @@ function CalendarPage() {
               </div>
             )}
 
-            {upcomingInterviews.map((event) => (
+            {!loading && !loadError && upcomingInterviews.map((event) => (
               <button
                 type="button"
                 className="upcoming-interview-card"
                 key={event._id}
                 onClick={() => handleEditInterview(event)}
+                disabled={busy}
                 aria-label={`Edit interview with ${event.company}`}
               >
                 <span className="upcoming-date">
@@ -612,12 +619,12 @@ function CalendarPage() {
               Calendar storage
             </p>
 
-            <h3>Temporary schedule</h3>
+            <h3>Your saved schedule</h3>
 
             <p>
-              Scheduled interviews are currently temporary.
-              They will not be retained after refreshing
-              or leaving this page.
+              Interviews saved successfully are stored in your account
+              and remain available when you return to the calendar.
+              Dates and times use your local time.
             </p>
           </div>
 

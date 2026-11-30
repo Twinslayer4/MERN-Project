@@ -462,3 +462,32 @@
   font-size: 12px;
   line-height: 1.6;
 }
+
+/* Interview form and request states */
+.calendar-schedule-grid textarea {
+  min-height: 100px;
+  padding: 11px;
+  border: 1px solid #d4d8d1;
+  border-radius: 9px;
+  background: #fff;
+  color: #17251f;
+  font: inherit;
+  resize: vertical;
+}
+
+.calendar-time-note {
+  margin: 12px 0 0;
+  color: #57665c;
+  font-size: 12px;
+}
+
+.calendar-page button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.calendar-page button:focus-visible,
+.calendar-schedule-grid :is(input, select, textarea):focus-visible {
+  outline: 2px solid #42604a;
+  outline-offset: 3px;
+}

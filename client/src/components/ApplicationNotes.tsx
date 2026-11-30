@@ -67,7 +67,7 @@ function ApplicationNotes({ applicationId, notes, onSaved }: ApplicationNotesPro
         </div>
         {!editing && (
           <button type="button" className="application-management-secondary" onClick={startEditing}>
-            Edit notes
+            Edit Notes
           </button>
         )}
       </div>
