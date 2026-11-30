@@ -1,0 +1,31 @@
+/* Application list controls */
+.applications-page .applications-toolbar { flex-wrap: wrap; gap: 12px; }
+.applications-page .applications-search { flex: 1 1 230px; min-width: 0; box-sizing: border-box; }
+.applications-page .applications-status-tabs { overflow-x: auto; }
+.applications-page .applications-status-tabs button { flex-shrink: 0; white-space: nowrap; }
+.application-management-list-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.application-management-sort { display: flex; align-items: center; gap: 8px; }
+.application-management-sort label { color: #65716b; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.application-management-sort select { height: 42px; max-width: 100%; padding: 0 10px; border: 1px solid #d5d8d1; border-radius: 9px; background: #fff; color: #17251f; font: inherit; font-size: 13px; }
+.application-management-clear { border: 0; background: transparent; color: #42604a; font: inherit; font-size: 12px; text-decoration: underline; cursor: pointer; }
+
+/* Application notes */
+.application-management-notes-heading { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px; }
+.application-management-notes-heading h2 { margin: 0; }
+.application-management-notes-label { display: block; margin: 18px 0 8px; color: #65716b; font-size: 12px; font-weight: 700; }
+.application-management-notes-input { width: 100%; min-height: 140px; box-sizing: border-box; padding: 12px; border: 1px solid #d4d8d1; border-radius: 9px; background: #fff; color: #17251f; font: inherit; font-size: 14px; line-height: 1.6; resize: vertical; }
+.application-management-notes-input:focus, .application-management-sort select:focus-visible { outline: 2px solid #87956b; outline-offset: 2px; }
+.application-management-notes-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.application-management-notes-actions { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.application-management-character-count { margin-right: auto; color: #65716b; font-size: 12px; }
+.application-management-primary, .application-management-secondary { border: 1px solid #d4d8d1; border-radius: 8px; padding: 9px 13px; background: transparent; color: #4e5b54; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.application-management-primary { border-color: #17251f; background: #17251f; color: #fff; }
+.application-management-secondary:hover:not(:disabled) { background: #e9ebe5; }
+.application-management-primary:disabled, .application-management-secondary:disabled { opacity: .5; cursor: not-allowed; }
+.application-management-notes-error, .application-management-notes-success { margin: 12px 0 0; font-size: 13px; }
+.application-management-notes-error { color: #963e3e; }
+.application-management-notes-success { color: #42724b; }
+@media (max-width: 650px) {
+  .applications-page .applications-search { flex: 0 1 auto; width: 100%; }
+  .application-management-list-controls { width: 100%; }
+}

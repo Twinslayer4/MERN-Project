@@ -1,0 +1,99 @@
+/* Shared account verification and password recovery interfaces. */
+.recovery-content {
+  max-width: 440px;
+}
+
+.recovery-notice,
+.recovery-error,
+.recovery-message {
+  padding: 12px 14px;
+  border: 1px solid #dce0d6;
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.recovery-notice {
+  background: #f6f0df;
+  border-color: #e5d8b4;
+  color: #64501e;
+  margin: 0 0 20px;
+}
+
+.recovery-error {
+  background: #fff0ef;
+  border-color: #e7c5c2;
+  color: #842f2f;
+  margin: 0;
+}
+
+.recovery-message {
+  background: #eaf1e2;
+  border-color: #cfddc4;
+  color: #294736;
+  margin: 0;
+}
+
+.recovery-back {
+  margin: 24px 0 0;
+  text-align: center;
+}
+
+.recovery-back a,
+.recovery-secondary-link,
+.auth-forgot-link,
+.recovery-text-button {
+  color: #294736;
+  font-weight: 600;
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.recovery-secondary-link {
+  text-align: center;
+}
+
+.auth-forgot-link {
+  align-self: flex-end;
+  margin-top: -8px;
+}
+
+.recovery-back a:hover,
+.recovery-secondary-link:hover,
+.auth-forgot-link:hover,
+.recovery-text-button:hover {
+  text-decoration: underline;
+}
+
+.recovery-text-button {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+.recovery-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #294736;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.recovery-checkbox input {
+  accent-color: #294736;
+}
+
+.recovery-help {
+  margin: 0;
+  color: #5d6c61;
+  font-size: 13px;
+}
+
+.recovery-page :is(a, button, input):focus-visible,
+.auth-forgot-link:focus-visible {
+  outline: 2px solid #42604a;
+  outline-offset: 3px;
+}

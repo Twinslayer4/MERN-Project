@@ -1,0 +1,42 @@
+info:
+  name: Login (unverified)
+  type: http
+  seq: 3
+
+http:
+  method: POST
+  url: "{{baseURL}}/api/auth/login"
+  body:
+    type: json
+    data: |-
+      {
+        "login": "{{newLogin}}",
+        "password": "{{newPassword}}"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        const body = res.getBody();
+
+        test("responds 403 Forbidden", function () {
+          expect(res.getStatus()).to.equal(403);
+        });
+
+        test("says the email is not verified", function () {
+          expect(body.code).to.equal("EMAIL_NOT_VERIFIED");
+        });
+
+        test("returns no token", function () {
+          expect(body).to.not.have.property("token");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+docs: Right after Register, a correct password is still refused until the email is verified.

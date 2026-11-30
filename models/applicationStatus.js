@@ -21,12 +21,7 @@ const applicationSchema = new mongoose.Schema(
 
         company: {
             type: String,
-            required: [function () { return !this.companyID; }, 'company Required'],
-            trim: true
-        },
-
-        companyID: {
-            type: String,
+            required: [true, 'company Required'],
             trim: true
         },
 
@@ -36,6 +31,24 @@ const applicationSchema = new mongoose.Schema(
         },
 
         notes: {
+            type: String,
+            default: '',
+            trim: true
+        },
+
+        jobUrl: {
+            type: String,
+            default: '',
+            trim: true
+        },
+
+        jobDescription: {
+            type: String,
+            default: '',
+            trim: true
+        },
+
+        location: {
             type: String,
             default: '',
             trim: true

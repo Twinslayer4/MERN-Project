@@ -8,6 +8,14 @@ router.get('/ping', (req, res) => {
 });
 
 router.use('/auth', require('./auth'));
+router.use('/lookup', require('./lookup'));
 router.use('/users', require('./users'));
+router.use('/applications', require('./applications'));
+router.use('/admin', require('./admin'));
+router.use('/resumes', require('./resumes'));
+router.use('/recommendations', require('./recommendations'));
+router.use('/interviews', require('./interviews'));
+router.use('/alerts', require('./alerts'));
+router.use('/job-matching', require('./jobMatching'));
 
 module.exports = router;

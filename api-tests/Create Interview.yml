@@ -1,0 +1,57 @@
+info:
+  name: Create Interview
+  type: http
+  seq: 30
+
+http:
+  method: POST
+  url: "{{baseURL}}/api/users/{{userId}}/interviews"
+  body:
+    type: json
+    data: |-
+      {
+        "company": "Acme",
+        "role": "SWE Intern",
+        "type": "Technical interview",
+        "date": "2026-12-03",
+        "time": "14:30"
+      }
+  auth:
+    type: bearer
+    token: "{{token}}"
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 201) {
+          bru.setVar("interviewId", res.getBody()._id);
+        }
+    - type: tests
+      code: |-
+        const body = res.getBody();
+
+        test("responds 201 Created", function () {
+          expect(res.getStatus()).to.equal(201);
+        });
+
+        test("returns the saved interview", function () {
+          expect(body._id).to.be.a("string");
+          expect(body.company).to.equal("Acme");
+          expect(body.type).to.equal("Technical interview");
+          expect(body.date).to.equal("2026-12-03");
+          expect(body.time).to.equal("14:30");
+        });
+
+        test("owner comes from the token", function () {
+          expect(body.userID).to.equal(bru.getVar("userId"));
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+docs: Schedules an interview and saves its id as {{interviewId}} for the requests that follow.

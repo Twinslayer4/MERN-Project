@@ -1,0 +1,18 @@
+info:
+  name: Read Notification (invalid id)
+  type: http
+  seq: 45
+
+http:
+  method: PATCH
+  url: "{{baseURL}}/api/alerts/invalid/read"
+  auth:
+    type: bearer
+    token: "{{token}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

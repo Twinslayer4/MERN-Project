@@ -6,6 +6,7 @@ export interface ApiResult<T> {
   status: number
   data: T
   error?: string
+  code?: string
 }
 
 export async function apiFetch<T>(
@@ -19,7 +20,9 @@ export async function apiFetch<T>(
 
   const headers: Record<string, string> = {}
 
-  if (options.body !== undefined) {
+  const isFormData = options.body instanceof FormData
+
+  if (options.body !== undefined && !isFormData) {
     headers['Content-Type'] = 'application/json'
   }
 
@@ -33,7 +36,9 @@ export async function apiFetch<T>(
     body:
       options.body === undefined
         ? undefined
-        : JSON.stringify(options.body),
+        : options.body instanceof FormData
+          ? options.body
+          : JSON.stringify(options.body),
   })
 
   const text = await response.text()
@@ -48,9 +53,42 @@ export async function apiFetch<T>(
     ok: response.ok,
     status: response.status,
     data,
+    code: !response.ok && typeof data?.code === 'string' ? data.code : undefined,
     error:
       response.ok
         ? undefined
         : data?.error ?? `Request failed (${response.status})`,
   }
+}
+
+export async function apiFetchBlob(
+  route: string
+): Promise<Blob> {
+  const session = getSession()
+
+  const headers: Record<string, string> = {}
+
+  if (session) {
+    headers['Authorization'] = `Bearer ${session.token}`
+  }
+
+  const response = await fetch(buildPath(route), {
+    method: 'GET',
+    headers,
+  })
+
+  if (response.status === 401 && session) {
+    clearSession()
+    window.location.href = '/login'
+  }
+
+  if (!response.ok) {
+    const data = await response.json().catch(() => null)
+
+    throw new Error(
+      data?.error ?? `Request failed (${response.status})`
+    )
+  }
+
+  return response.blob()
 }
