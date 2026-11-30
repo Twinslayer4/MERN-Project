@@ -5,9 +5,10 @@ const suggestionsPath = process.env.EXPO_PUBLIC_SUGGESTIONS_PATH?.trim();
 export const hasSuggestionsApi = hasApi && Boolean(suggestionsPath?.startsWith('/api/'));
 
 export class ApiError extends Error {
-  constructor(message, status = 0) {
+  constructor(message, status = 0, code) {
     super(message);
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -42,7 +43,7 @@ async function request(path, {
     const data = await response.json().catch(() => null);
     if (!response.ok) {
       const message = typeof data?.error === 'string' ? data.error : `The server returned ${response.status}.`;
-      throw new ApiError(message, response.status);
+      throw new ApiError(message, response.status, data?.code);
     }
     if (!data || typeof data !== 'object') throw new ApiError('The server returned an unexpected response.');
     return data;
@@ -54,12 +55,23 @@ async function request(path, {
   }
 }
 
-export async function authenticate(mode, body) {
-  const result = await request(mode === 'register' ? '/api/users' : '/api/auth/login', { body });
+export async function signIn(body) {
+  const result = await request('/api/auth/login', { body });
   if (typeof result.token !== 'string' || !result.token || typeof result.user?._id !== 'string') {
     throw new ApiError('The server did not return a complete session.');
   }
   return { token: result.token, user: result.user };
+}
+
+export async function registerAccount(body) {
+  const result = await request('/api/users', { body });
+  if (typeof result.user?._id !== 'string') throw new ApiError('The server did not confirm account creation.');
+  return { needsVerification: !result.token };
+}
+
+export function requestAccountEmail(mode, email) {
+  const path = mode === 'verify' ? 'resend-verification' : 'forgot-password';
+  return request(`/api/auth/${path}`, { body: { email } });
 }
 
 export function getProfile(userId, token) {

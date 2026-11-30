@@ -158,7 +158,7 @@ function NextSteps({ styles, applications }) {
   );
 }
 
-export function HomeScreen({ styles, colors, firstName, session, demo, created, dark, active, calendar, onOpenCalendar }) {
+export function HomeScreen({ styles, colors, firstName, session, demo, dark, active, calendar, onOpenCalendar }) {
   const userId = session?.user._id;
   const token = session?.token;
   const [applications, setApplications] = useState(demo ? exampleApplications : null);
@@ -202,7 +202,6 @@ export function HomeScreen({ styles, colors, firstName, session, demo, created, 
     <View style={styles.workspacePage}>
       <WorkspaceHeading styles={styles} title={name ? `Good to see you, ${name}.` : 'Good to see you.'}
         description="Here’s what’s happening with your job search." />
-      {created && <Text accessibilityLiveRegion="polite" style={styles.link}>Your account is ready.</Text>}
       {demo && <Text style={styles.bodyText}>Viewing sample applications</Text>}
       <Button styles={styles} title="+ Add application" disabled={loading || !!loadError} onPress={() => {
         setNotice('');

@@ -10,7 +10,7 @@ import { useFonts } from 'expo-font';
 import Feather from '@expo/vector-icons/Feather';
 import { DMSans_400Regular, DMSans_600SemiBold } from '@expo-google-fonts/dm-sans';
 import { DMSerifDisplay_400Regular, DMSerifDisplay_400Regular_Italic } from '@expo-google-fonts/dm-serif-display';
-import { authenticate, getProfile, hasApi } from './api.mjs';
+import { getProfile, hasApi, registerAccount, requestAccountEmail, signIn } from './api.mjs';
 import { Button, Field } from './FormControls';
 import { CalendarScreen } from './CalendarScreen';
 import { HomeScreen } from './HomeScreen';
@@ -32,25 +32,57 @@ const WORKSPACE_TABS = [
   ['profile', 'Profile', 'user'],
 ];
 
-function Hero({ styles, label, title, accent, description }) {
+const validEmail = value => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
+
+function AccountEmailScreen({ mode, initialEmail, changeMode, colors, styles }) {
+  const verify = mode === 'verify';
+  const [email, setEmail] = useState(initialEmail);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [sent, setSent] = useState(false);
+
+  async function submit() {
+    if (busy) return;
+    if (!validEmail(email)) return setError('Enter a valid email address.');
+    Keyboard.dismiss();
+    setBusy(true);
+    setSent(false);
+    setError('');
+    try {
+      await requestAccountEmail(mode, email.trim());
+      setSent(true);
+    } catch (err) {
+      setError([404, 405].includes(err.status) ? 'This account service is unavailable.' : err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
-    <View style={styles.hero}>
-      <View pointerEvents="none" style={styles.orbit} />
-      <View pointerEvents="none" style={styles.orbitInner} />
-      <Text accessibilityElementsHidden importantForAccessibility="no" style={styles.sparkle}>✳</Text>
-      <Text style={styles.eyebrow}>{label}</Text>
-      <Text accessibilityRole="header" style={styles.title}>
-        {title}{'\n'}<Text style={styles.italic}>{accent}</Text>
-      </Text>
-      <Text style={styles.description}>{description}</Text>
+    <View style={[styles.workspacePage, styles.card]}>
+      <Text style={styles.eyebrow}>ACCOUNT SECURITY</Text>
+      <Text accessibilityRole="header" style={styles.formTitle}>{verify ? 'Verify your email.' : 'Forgot password?'}</Text>
+      <Text style={styles.bodyText}>{verify
+        ? 'Open the link in your verification email to confirm your account.'
+        : 'Enter the email address associated with your account to request a password reset link.'}</Text>
+      <Field styles={styles} colors={colors} label="Email address" value={email} editable={!busy}
+        autoComplete="email" keyboardType="email-address" autoCapitalize="none" placeholder="you@example.com"
+        onChangeText={value => { setEmail(value); setSent(false); setError(''); }} />
+      {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
+      {sent && <Text accessibilityLiveRegion="polite" style={styles.bodyText}>
+        If a link is needed for that account, check your inbox and spam folder for an email.
+      </Text>}
+      <Button styles={styles} disabled={busy || !hasApi} onPress={submit}
+        title={busy ? 'Sending request…' : verify ? 'Resend verification email' : 'Send reset link'} />
+      <Button styles={styles} secondary disabled={busy} onPress={() => changeMode('login')} title="← Back to login" />
     </View>
   );
 }
 
-function AuthScreen({ mode, changeMode, colors, styles, onSession, onPreview, initialError }) {
+function AuthScreen({ mode, changeMode, colors, styles, onSession, onPreview, initialNotice }) {
   const registering = mode === 'register';
   const [form, setForm] = useState({ firstName: '', lastName: '', email: '', login: '', password: '' });
-  const [error, setError] = useState(initialError);
+  const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const field = (key, label, props = {}) => (
     <Field colors={colors} styles={styles} label={label} value={form[key]} editable={!busy}
@@ -64,19 +96,24 @@ function AuthScreen({ mode, changeMode, colors, styles, onSession, onPreview, in
     const login = form.login.trim();
     if (!login || !password) return setError('Enter a username and password.');
     const { firstName, lastName, email } = form;
-    if (registering && (!firstName.trim() || !lastName.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()))) {
+    if (registering && (!firstName.trim() || !lastName.trim() || !validEmail(email))) {
       return setError('Enter your first name, last name, and a valid email address.');
     }
     Keyboard.dismiss();
     setBusy(true);
     try {
-      const body = registering
-        ? { login, password, firstName: firstName.trim(), lastName: lastName.trim(), email: email.trim() }
-        : { login, password };
-      const session = await authenticate(mode, body);
-      await onSession(session, registering);
+      if (registering) {
+        const { needsVerification } = await registerAccount({
+          login, password, firstName: firstName.trim(), lastName: lastName.trim(), email: email.trim(),
+        });
+        if (needsVerification) changeMode('verify', email.trim());
+        else changeMode('login', '', 'Account created. Sign in to continue.');
+      } else {
+        await onSession(await signIn({ login, password }));
+      }
     } catch (err) {
-      setError(err.message);
+      if (err.code === 'EMAIL_NOT_VERIFIED') changeMode('verify');
+      else setError(err.message);
     } finally {
       setBusy(false);
     }
@@ -84,12 +121,12 @@ function AuthScreen({ mode, changeMode, colors, styles, onSession, onPreview, in
 
   return (
     <>
-      <Hero styles={styles} label={registering ? 'MAKE A START' : 'WELCOME BACK'}
-        title={registering ? 'Your next move.' : 'Your next chapter.'}
-        accent={registering ? 'Starts here.' : 'All in one place.'}
-        description={registering ? 'Make a little room for your job search.' : 'A little clarity for every step of your job search.'} />
       <View style={styles.card}>
-        <Text accessibilityRole="header" style={styles.formTitle}>{registering ? 'Create an account' : 'Sign in'}</Text>
+        <Text style={styles.eyebrow}>{registering ? 'GET STARTED' : 'WELCOME BACK'}</Text>
+        <Text accessibilityRole="header" style={styles.formTitle}>{registering ? 'Build your next step.' : 'Pick up where you left off.'}</Text>
+        <Text style={styles.bodyText}>{registering ? 'Create your account and keep your job search organized in one place.'
+          : 'Sign in to see your applications and keep moving forward.'}</Text>
+        {!!initialNotice && <Text accessibilityLiveRegion="polite" style={styles.bodyText}>{initialNotice}</Text>}
         {registering && (
           <View style={styles.row}>
             <View style={styles.column}>{field('firstName', 'First name', { autoComplete: 'given-name', placeholder: 'Jamie' })}</View>
@@ -99,13 +136,17 @@ function AuthScreen({ mode, changeMode, colors, styles, onSession, onPreview, in
         {field('login', 'Username', { autoComplete: 'username', autoCapitalize: 'none', autoCorrect: false, placeholder: 'Your username' })}
         {registering && field('email', 'Email', { autoComplete: 'email', autoCapitalize: 'none', keyboardType: 'email-address', placeholder: 'you@example.com' })}
         {field('password', 'Password', { password: true, autoComplete: registering ? 'new-password' : 'current-password', autoCapitalize: 'none', placeholder: 'Your password' })}
+        {!registering && hasApi && <Pressable disabled={busy} accessibilityRole="button" style={styles.switch}
+          onPress={() => changeMode('forgot')}><Text style={styles.link}>Forgot password?</Text></Pressable>}
         {!!error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>{error}</Text>}
         <Button styles={styles} disabled={busy} onPress={submit}
-          title={busy ? (registering ? 'Creating account…' : 'Signing in…') : (registering ? 'Create account  ↗' : 'Sign in  ↗')} />
+          title={busy ? (registering ? 'Creating account…' : 'Signing in…') : (registering ? 'Create your account ↗' : 'Sign in to your workspace ↗')} />
         <Pressable disabled={busy} accessibilityRole="button" style={styles.switch}
           onPress={() => changeMode(registering ? 'login' : 'register')}>
-          <Text style={styles.link}>{registering ? 'Already have an account? Sign in' : 'New to Nextstep? Create an account'}</Text>
+          <Text style={styles.link}>{registering ? 'Already have an account? Sign in' : 'Don’t have an account? Create one'}</Text>
         </Pressable>
+        {!registering && hasApi && <Pressable disabled={busy} accessibilityRole="button" style={styles.switch}
+          onPress={() => changeMode('verify')}><Text style={styles.link}>Need to verify your email?</Text></Pressable>}
       </View>
       {!hasApi && (
         <View style={styles.preview}>
@@ -175,7 +216,7 @@ function WorkspacePanel({ styles, active, children, contentStyle, refreshControl
   );
 }
 
-function Workspace({ styles, colors, session, demo, created, dark, onToggleTheme, ...profileProps }) {
+function Workspace({ styles, colors, session, demo, dark, onToggleTheme, ...profileProps }) {
   const [tab, setTab] = useState('home');
   const { width } = useWindowDimensions();
   const calendar = useInterviews(session, demo);
@@ -188,7 +229,7 @@ function Workspace({ styles, colors, session, demo, created, dark, onToggleTheme
       </SafeAreaView>
       <WorkspacePanel styles={styles} active={tab === 'home'}>
         <HomeScreen styles={styles} colors={colors} firstName={user.firstName} session={session}
-          demo={demo} created={created} dark={dark} active={tab === 'home'}
+          demo={demo} dark={dark} active={tab === 'home'}
           calendar={calendar} onOpenCalendar={() => setTab('calendar')} />
       </WorkspacePanel>
       <WorkspacePanel styles={styles} active={tab === 'calendar'} contentStyle={styles.calendarContent}
@@ -244,6 +285,7 @@ function Nextstep() {
   });
   const styles = useMemo(() => makeStyles(colors, fontsLoaded), [colors, fontsLoaded]);
   const [mode, setMode] = useState('login');
+  const [accountEmail, setAccountEmail] = useState('');
   const [session, setSession] = useState(null);
   const [demo, setDemo] = useState(false);
   const [created, setCreated] = useState(false);
@@ -277,7 +319,13 @@ function Nextstep() {
     return () => { active = false; };
   }, []);
 
-  async function startSession(nextSession, newlyCreated) {
+  function changeMode(value, email = '', message = '') {
+    setAccountEmail(email);
+    setNotice(message);
+    setMode(value);
+  }
+
+  async function startSession(nextSession) {
     let storageNotice = '';
     try {
       await SecureStore.setItemAsync(SESSION_KEY, JSON.stringify({ userId: nextSession.user._id, token: nextSession.token }));
@@ -285,7 +333,6 @@ function Nextstep() {
       storageNotice = 'Your sign-in could only be saved for this visit.';
     }
     setNotice(storageNotice);
-    setCreated(newlyCreated);
     setSession(nextSession);
   }
 
@@ -334,7 +381,7 @@ function Nextstep() {
         <KeyboardAvoidingView style={styles.keyboard} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           {inWorkspace ? (
             <Workspace key={session?.user._id || 'demo'} styles={styles} colors={colors}
-              session={session} demo={demo} created={created} dark={dark} onToggleTheme={toggleTheme}
+              session={session} demo={demo} dark={dark} onToggleTheme={toggleTheme}
               notice={notice} busy={busy} onRefresh={refresh} onSignOut={signOut} />
           ) : (
             <>
@@ -342,8 +389,12 @@ function Nextstep() {
                 <AppHeader styles={styles} dark={dark} onToggleTheme={toggleTheme} />
               </SafeAreaView>
               <ScrollView key={mode} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
-                <AuthScreen mode={mode} changeMode={value => { setMode(value); setNotice(''); }} colors={colors} styles={styles}
-                  onSession={startSession} onPreview={() => setDemo(true)} initialError={notice} />
+                {mode === 'forgot' || mode === 'verify' ? (
+                  <AccountEmailScreen mode={mode} changeMode={changeMode} colors={colors} styles={styles} initialEmail={accountEmail} />
+                ) : (
+                  <AuthScreen mode={mode} changeMode={changeMode} colors={colors} styles={styles}
+                    onSession={startSession} onPreview={() => setDemo(true)} initialNotice={notice} />
+                )}
               </ScrollView>
             </>
           )}
