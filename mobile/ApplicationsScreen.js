@@ -6,6 +6,7 @@ import { InterviewRow } from './CalendarScreen';
 import { InterviewForm } from './InterviewForm';
 import { Recommendations } from './Recommendations';
 import { WorkspaceHeading } from './WorkspaceHeading';
+import { getPostingUrl } from './postingUrl.mjs';
 
 export const APPLICATION_STATUSES = [
   ['applied', 'Applied'], ['interviewing', 'Interviewing'], ['offer', 'Offer'], ['rejected', 'Rejected'],
@@ -47,9 +48,15 @@ export function ApplicationsScreen({ styles, colors, applications, onOpen, onAdd
     (filter === 'all' || application.status === filter) &&
     `${application.company} ${application.jobTitle} ${application.location ?? ''}`.toLowerCase().includes(query)
   )).sort((a, b) => {
-    if (sort === 'company') return a.company.localeCompare(b.company);
     const order = (b.dateApplied ?? '').localeCompare(a.dateApplied ?? '');
-    return sort === 'oldest' ? -order : order;
+    switch (sort) {
+      case 'oldest': return -order;
+      case 'company-asc': return a.company.localeCompare(b.company, undefined, { sensitivity: 'base' }) || order;
+      case 'company-desc': return b.company.localeCompare(a.company, undefined, { sensitivity: 'base' }) || order;
+      case 'status': return APPLICATION_STATUSES.findIndex(([id]) => id === a.status)
+        - APPLICATION_STATUSES.findIndex(([id]) => id === b.status) || order;
+      default: return order;
+    }
   });
 
   return <View style={styles.workspacePage}>
@@ -61,7 +68,8 @@ export function ApplicationsScreen({ styles, colors, applications, onOpen, onAdd
       <Choices styles={styles} label="Filter by status" options={[[ 'all', 'All statuses' ], ...APPLICATION_STATUSES]}
         value={filter} onChange={setFilter} />
       <Choices styles={styles} label="Sort applications" options={[
-        ['newest', 'Newest'], ['oldest', 'Oldest'], ['company', 'Company A–Z'],
+        ['newest', 'Newest'], ['oldest', 'Oldest'], ['company-asc', 'Company A–Z'],
+        ['company-desc', 'Company Z–A'], ['status', 'Status'],
       ]} value={sort} onChange={setSort} />
     </View>
     {!!error && <View style={styles.card}>
@@ -99,6 +107,7 @@ export function ApplicationEditor({ styles, colors, dark, session, id, preview, 
   const [interview, setInterview] = useState(null);
   const [notice, setNotice] = useState('');
   const pending = useRef(false);
+  const postingUrl = getPostingUrl(form.jobUrl);
 
   useEffect(() => {
     if (!id || !token) return;
@@ -140,6 +149,9 @@ export function ApplicationEditor({ styles, colors, dark, session, id, preview, 
   function submit() {
     const { dateApplied, ...input } = Object.fromEntries(Object.entries(form).map(([key, value]) => [key, value.trim()]));
     if (!input.company || !input.jobTitle) return setError('Enter a company and job title.');
+    if (input.jobUrl && input.jobUrl !== savedForm.jobUrl && !postingUrl) {
+      return setError('Enter a valid HTTP or HTTPS job posting URL.');
+    }
     if (dateApplied || (id && savedForm.dateApplied)) {
       const date = new Date(dateApplied);
       if (!/^\d{4}-\d{2}-\d{2}$/.test(dateApplied) || !Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== dateApplied) {
@@ -175,12 +187,17 @@ export function ApplicationEditor({ styles, colors, dark, session, id, preview, 
   }
 
   function loadPosting() {
+    if (!postingUrl) return setError('Enter a valid HTTP or HTTPS job posting URL.');
     return run('importing', async () => {
-      const job = await importJob(form.jobUrl.trim(), token);
-      setForm(current => ({ ...current, company: job.company || current.company,
-        jobTitle: job.jobTitle || current.jobTitle, location: job.location || current.location,
-        jobDescription: job.description || current.jobDescription }));
+      const job = await importJob(postingUrl, token);
+      const imported = Object.fromEntries(Object.entries({
+        company: job.company, jobTitle: job.jobTitle, location: job.location, jobDescription: job.description,
+      }).filter(([, value]) => typeof value === 'string' && value.trim()));
+      if (!Object.keys(imported).length) throw new Error('No details were found. Enter the posting information manually.');
+      setForm(current => ({ ...current, ...imported }));
       setInsights(null);
+      setNotice(imported.jobDescription ? 'Job details imported. Review them before saving.'
+        : 'Job details imported. Add the job description to use tailored resume feedback.');
     });
   }
 
@@ -209,8 +226,8 @@ export function ApplicationEditor({ styles, colors, dark, session, id, preview, 
             editable={!busy} keyboardType="url" autoCapitalize="none" autoCorrect={false} onChangeText={value => update('jobUrl', value)} />
           {token && <Button styles={styles} secondary title={busy === 'importing' ? 'Importing…' : 'Import job details'}
             disabled={Boolean(busy) || !form.jobUrl.trim()} onPress={loadPosting} />}
-          {Boolean(id) && /^https?:\/\//i.test(form.jobUrl) && <Button styles={styles} secondary title="Open job posting ↗"
-            disabled={Boolean(busy)} onPress={() => Linking.openURL(form.jobUrl).catch(() => setError('Could not open the job posting.'))} />}
+          {!!postingUrl && <Button styles={styles} secondary title="Open job posting ↗"
+            disabled={Boolean(busy)} onPress={() => Linking.openURL(postingUrl).catch(() => setError('Could not open the job posting.'))} />}
           {fields.map(([key, label, maxLength]) => <Field key={key} styles={styles} colors={colors} label={label}
             value={form[key]} maxLength={maxLength} multiline={maxLength >= 2000} editable={!busy}
             onChangeText={value => update(key, value)} inputStyle={maxLength >= 2000 && styles.multilineInput} />)}

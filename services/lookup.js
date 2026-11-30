@@ -63,9 +63,17 @@ async function importJob(rawUrl) {
     }
   });
   if (job) {
+    const places = Array.isArray(job.jobLocation) ? job.jobLocation : [job.jobLocation];
+    const locations = places.map(place => {
+      const address = place?.address;
+      if (typeof address === 'string') return address.trim();
+      return [address?.addressLocality, address?.addressRegion]
+        .filter(value => typeof value === 'string' && value.trim()).map(value => value.trim()).join(', ');
+    }).filter(Boolean);
     return {
       jobTitle: job.title || '',
       company: (job.hiringOrganization && job.hiringOrganization.name) || '',
+      location: [...new Set(locations)].join(' / ').slice(0, 500) || (job.jobLocationType === 'TELECOMMUTE' ? 'Remote' : ''),
       description: normalizeJobDescription(job.description).slice(0, 5000)
     };
   }

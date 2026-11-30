@@ -171,7 +171,7 @@ export function deleteApplication(id, token) {
 }
 
 export function importJob(url, token) {
-  return request('/api/lookup/job', { token, body: { url } });
+  return request('/api/lookup/job', { token, body: { url }, timeoutMs: 45000 });
 }
 
 export function getCompanyInsights(name, token) {
