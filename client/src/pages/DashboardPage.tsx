@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { getSession } from '../utils/session'
 import { apiFetch } from '../utils/api'
 import { interviewTimestamp, listInterviews, type Interview } from '../utils/interviews'
+import { useClock } from '../utils/useClock'
 import '../styles/overview.css'
 
 interface ApiApplication {
@@ -18,6 +19,7 @@ interface ApiApplication {
 function DashboardPage() {
   const session = getSession()
   const userId = session?.user._id
+  const now = useClock()
   const [applications, setApplications] = useState<ApiApplication[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -36,7 +38,7 @@ function DashboardPage() {
     return () => { current = false }
   }, [userId])
 
-  const upcoming = interviews?.filter(event => interviewTimestamp(event) >= Date.now()).slice(0, 3) ?? []
+  const upcoming = interviews?.filter(event => interviewTimestamp(event) >= now).slice(0, 3) ?? []
 
   useEffect(() => {
     let cancelled = false

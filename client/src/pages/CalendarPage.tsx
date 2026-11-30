@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { deleteInterview, interviewTimestamp, listInterviews, saveInterview, type Interview } from '../utils/interviews'
 import { getSession } from '../utils/session'
+import { useClock } from '../utils/useClock'
 import '../styles/calendar.css'
 
 function CalendarPage() {
   const userId = getSession()?.user._id
+  const now = useClock()
   const [currentMonth, setCurrentMonth] = useState(() => {
     const today = new Date()
 
@@ -85,7 +87,7 @@ function CalendarPage() {
     }
   )
 
-  const today = new Date()
+  const today = new Date(now)
 
   const isToday = (day: number) => {
     return (
@@ -222,7 +224,7 @@ function CalendarPage() {
 
   const upcomingInterviews = events
     .filter((event) =>
-      interviewTimestamp(event) >= Date.now()
+      interviewTimestamp(event) >= now
     )
     .sort((a, b) =>
       interviewTimestamp(a) -
