@@ -550,28 +550,14 @@ function ApplicationDetailsPage() {
                 : 'Check application progress'}
             </h3>
 
-            <p>
-              Nextstep recommendations will appear
-              here as more application data is added.
-            </p>
           </section>
 
-          <section className="details-side-card">
-            <p className="details-eyebrow">
-              Resume
-            </p>
-
-            <h3>No Resume Attached</h3>
-
-            <p>
-              Attach the resume used for this
-              application.
-            </p>
-
-            <button type="button">
-              Upload Resume
-            </button>
-          </section>
+          {userId === application.userID && <section className="details-side-card">
+            <p className="details-eyebrow">Resume</p>
+            <h3>Resume recommendations</h3>
+            <p>Compare a saved resume with this job description.</p>
+            <button type="button" onClick={() => setActiveTab('resume')}>Choose a resume</button>
+          </section>}
 
         </aside>
 
