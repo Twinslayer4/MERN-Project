@@ -24,7 +24,7 @@ dialog{background:var(--bg);color:var(--ink);border:1px solid var(--line);border
 @media(max-width:600px){.editorial-copy .large-arrow{font-size:28px;top:-34px;right:0}.hand-note span{width:50px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
 
-/* Stage 2: preview link and keyboard focus. */
+/* Preview link and keyboard focus. */
 .table-title .preview-view-link { color: #294736; font-size: 11px; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
 @media (max-width: 600px) { .table-title .preview-view-link { font-size: 9px; } }
 :where(a, button, input, select, textarea):focus-visible { outline: 3px solid #42604a; outline-offset: 3px; }
