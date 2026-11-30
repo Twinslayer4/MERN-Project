@@ -89,7 +89,7 @@ function applicationForm(application = {}) {
 export function ApplicationEditor({ styles, colors, dark, session, id, preview, applications, calendar, onClose, onOpenResumes }) {
   const token = session?.token;
   const [form, setForm] = useState(() => applicationForm(preview));
-  const [savedDescription, setSavedDescription] = useState('');
+  const [savedForm, setSavedForm] = useState(() => applicationForm(preview));
   const [loading, setLoading] = useState(Boolean(id && token));
   const [loadError, setLoadError] = useState('');
   const [retry, setRetry] = useState(0);
@@ -107,8 +107,9 @@ export function ApplicationEditor({ styles, colors, dark, session, id, preview, 
     setLoadError('');
     getApplication(id, token).then(application => {
       if (current) {
-        setForm(applicationForm(application));
-        setSavedDescription(application.jobDescription);
+        const input = applicationForm(application);
+        setForm(input);
+        setSavedForm(input);
       }
     }).catch(err => {
       if (current) setLoadError(err.message);
@@ -139,19 +140,25 @@ export function ApplicationEditor({ styles, colors, dark, session, id, preview, 
   function submit() {
     const { dateApplied, ...input } = Object.fromEntries(Object.entries(form).map(([key, value]) => [key, value.trim()]));
     if (!input.company || !input.jobTitle) return setError('Enter a company and job title.');
-    if (dateApplied) {
+    if (dateApplied || (id && savedForm.dateApplied)) {
       const date = new Date(dateApplied);
       if (!/^\d{4}-\d{2}-\d{2}$/.test(dateApplied) || !Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== dateApplied) {
         return setError('Enter a valid applied date in YYYY-MM-DD format.');
       }
       input.dateApplied = dateApplied;
     }
+    const changes = id ? Object.fromEntries(Object.entries(input).filter(([key, value]) => value !== savedForm[key])) : input;
+    if (!Object.keys(changes).length) {
+      setNotice('No changes to save.');
+      return;
+    }
     return run('saving', async () => {
-      const saved = await applications.save(input, id);
+      const saved = await applications.save(changes, id);
       if (!id) onClose();
       else {
-        setForm(applicationForm(saved));
-        setSavedDescription(saved.jobDescription);
+        const next = applicationForm(saved);
+        setForm(next);
+        setSavedForm(next);
         setNotice('Application updated.');
       }
     });
@@ -216,7 +223,7 @@ export function ApplicationEditor({ styles, colors, dark, session, id, preview, 
             disabled={Boolean(busy)} onPress={submit} />
         </View>
         {Boolean(id && token) && <Recommendations styles={styles} colors={colors} userId={session.user._id} token={token}
-          applicationId={id} descriptionSaved={Boolean(savedDescription) && form.jobDescription.trim() === savedDescription}
+          applicationId={id} descriptionSaved={Boolean(savedForm.jobDescription) && form.jobDescription.trim() === savedForm.jobDescription}
           onOpenResumes={onOpenResumes} />}
         {Boolean(id && token) && <View style={styles.card}>
           <Text accessibilityRole="header" style={styles.sectionTitle}>Company insights</Text>

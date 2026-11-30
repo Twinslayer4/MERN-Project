@@ -124,10 +124,10 @@ function normalizeApplication(application) {
     company: typeof application.company === 'string' ? application.company : '',
     status: typeof application.status === 'string' ? application.status.trim().toLowerCase() : '',
     jobDescription,
-    notes: application.notes ?? '',
-    location: application.location ?? '',
-    jobUrl: application.jobUrl ?? '',
-    dateApplied: application.dateApplied ?? '',
+    notes: typeof application.notes === 'string' ? application.notes : '',
+    location: typeof application.location === 'string' ? application.location : '',
+    jobUrl: typeof application.jobUrl === 'string' ? application.jobUrl : '',
+    dateApplied: typeof application.dateApplied === 'string' ? application.dateApplied : '',
   };
 }
 
