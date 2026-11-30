@@ -1,18 +1,19 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, Text, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
-import { File } from 'expo-file-system';
-import { ApiError, deleteResume, listResumes, uploadResume } from './api.mjs';
+import { Directory, File, Paths } from 'expo-file-system';
+import * as Sharing from 'expo-sharing';
+import { ApiError, deleteResume, downloadResume, listResumes, uploadResume } from './api.mjs';
 import { WorkspaceHeading } from './WorkspaceHeading';
 
 const PDF_TYPE = 'application/pdf';
 const MAX_SIZE = 5 * 1024 * 1024;
 
-function formatDetails({ size, createdAt }) {
+function formatDetails({ size, uploadedAt }) {
   const sizeLabel = size >= 1024 * 1024
     ? `${(size / (1024 * 1024)).toFixed(1)} MB`
     : `${Math.max(1, Math.round(size / 1024))} KB`;
-  const date = new Date(createdAt).toLocaleDateString(undefined, {
+  const date = new Date(uploadedAt).toLocaleDateString(undefined, {
     month: 'short', day: 'numeric', year: 'numeric',
   });
   return `${sizeLabel} · ${date}`;
@@ -28,6 +29,7 @@ export function ResumeSection({ styles, colors, session, demo, disabled }) {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const unavailable = disabled || demo || resumes === null || !!action;
+  const uploadDisabled = unavailable || resumes?.length >= 5;
 
   useEffect(() => {
     if (!userId || !token) return;
@@ -41,7 +43,7 @@ export function ResumeSection({ styles, colors, session, demo, disabled }) {
   }, [userId, token, attempt]);
 
   async function chooseResume() {
-    if (unavailable) return;
+    if (uploadDisabled) return;
     setAction('choosing');
     setMessage('');
     setError('');
@@ -89,7 +91,7 @@ export function ResumeSection({ styles, colors, session, demo, disabled }) {
     setError('');
     setMessage('');
     try {
-      await deleteResume(userId, token, resume._id);
+      await deleteResume(resume._id, token);
       setResumes(current => current.filter(item => item._id !== resume._id));
       setMessage('Resume removed.');
     } catch (err) {
@@ -99,8 +101,32 @@ export function ResumeSection({ styles, colors, session, demo, disabled }) {
     }
   }
 
+  async function shareResume(resume) {
+    if (unavailable) return;
+    setAction(`download-${resume._id}`);
+    setMessage('');
+    setError('');
+    let file;
+    try {
+      if (!await Sharing.isAvailableAsync()) throw new Error('Sharing is unavailable on this device.');
+      const bytes = await downloadResume(resume._id, token);
+      const folder = new Directory(Paths.cache, 'nextstep-resumes', encodeURIComponent(resume._id));
+      folder.create({ intermediates: true, idempotent: true });
+      const name = resume.originalName.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_').replace(/\.pdf$/i, '');
+      file = new File(folder, `${name || 'resume'}.pdf`);
+      file.create({ overwrite: true });
+      file.write(bytes);
+      await Sharing.shareAsync(file.uri, { mimeType: PDF_TYPE, UTI: 'com.adobe.pdf' });
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      try { if (file?.exists) file.delete(); } catch { /* The OS can clear the cache. */ }
+      setAction(null);
+    }
+  }
+
   function confirmRemove(resume) {
-    Alert.alert('Remove resume?', `${resume.name} will be removed from your account.`, [
+    Alert.alert('Remove resume?', `${resume.originalName} will be removed from your account.`, [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Remove', style: 'destructive', onPress: () => removeResume(resume) },
     ]);
@@ -109,16 +135,16 @@ export function ResumeSection({ styles, colors, session, demo, disabled }) {
   const uploadLabel = action === 'uploading' ? 'Uploading…' : action === 'choosing' ? 'Choosing file…'
     : resumes?.length ? 'Upload a PDF' : 'Upload your first resume';
   const uploadButton = (
-    <Pressable accessibilityRole="button" accessibilityState={{ disabled: unavailable, busy: action === 'uploading' }}
-      disabled={unavailable} onPress={chooseResume}
-      style={({ pressed }) => [styles.button, (pressed || unavailable) && styles.busy]}>
+    <Pressable accessibilityRole="button" accessibilityState={{ disabled: uploadDisabled, busy: action === 'uploading' }}
+      disabled={uploadDisabled} onPress={chooseResume}
+      style={({ pressed }) => [styles.button, (pressed || uploadDisabled) && styles.busy]}>
       <Text style={styles.buttonLabel}>{uploadLabel}</Text>
     </Pressable>
   );
 
   return (
     <View style={styles.workspacePage}>
-      <WorkspaceHeading styles={styles} title="Resumes" description="PDF files up to 5 MB each." />
+      <WorkspaceHeading styles={styles} title="Resumes" description="Store up to five PDFs, 5 MB each." />
       {resumes !== null && (
         <View style={styles.resumeSummary}>
           <Text style={styles.bodyText}>Total resumes</Text>
@@ -147,16 +173,25 @@ export function ResumeSection({ styles, colors, session, demo, disabled }) {
               <View accessible={false} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden
                 style={styles.resumeType}><Text style={styles.resumeTypeLabel}>PDF</Text></View>
               <View style={styles.column}>
-                <Text style={styles.resumeName}>{resume.name}</Text>
+                <Text style={styles.resumeName}>{resume.originalName}</Text>
                 <Text style={styles.bodyText}>{formatDetails(resume)}</Text>
+                <View style={styles.row}>
+                  <Pressable accessibilityRole="button" accessibilityLabel={`Download ${resume.originalName}`}
+                    accessibilityState={{ disabled: unavailable }} disabled={unavailable}
+                    onPress={() => shareResume(resume)} style={styles.resumeAction}>
+                    <Text style={[styles.link, unavailable && styles.busy]}>
+                      {action === `download-${resume._id}` ? 'Downloading…' : 'Download'}
+                    </Text>
+                  </Pressable>
+                  <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${resume.originalName}`}
+                    accessibilityState={{ disabled: unavailable }} disabled={unavailable}
+                    onPress={() => confirmRemove(resume)} style={styles.resumeAction}>
+                    <Text style={[styles.link, styles.error, unavailable && styles.busy]}>
+                      {action === resume._id ? 'Removing…' : 'Remove'}
+                    </Text>
+                  </Pressable>
+                </View>
               </View>
-              <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${resume.name}`}
-                accessibilityState={{ disabled: unavailable }} disabled={unavailable}
-                onPress={() => confirmRemove(resume)} style={styles.resumeAction}>
-                <Text style={[styles.link, styles.error, unavailable && styles.busy]}>
-                  {action === resume._id ? 'Removing…' : 'Remove'}
-                </Text>
-              </Pressable>
             </View>
           ))}
         </View>

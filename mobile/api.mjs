@@ -13,21 +13,21 @@ export class ApiError extends Error {
 }
 
 async function request(path, {
-  body, token, method = body ? 'POST' : 'GET', upload, timeoutMs = upload ? 60000 : 12000,
+  body, token, method = body ? 'POST' : 'GET', upload, pdf = false, timeoutMs = upload ? 60000 : 12000,
 } = {}) {
   if (!hasApi) throw new ApiError('Set EXPO_PUBLIC_API_URL to connect to your account.');
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const headers = { Accept: 'application/json' };
+    const headers = { Accept: pdf ? 'application/pdf' : 'application/json' };
     let payload;
     let send = fetch;
     if (upload) {
       const expo = await import('expo/fetch');
       send = expo.fetch;
-      headers['Content-Type'] = 'application/pdf';
-      headers['X-Resume-Filename'] = encodeURIComponent(upload.name);
-      payload = upload.file;
+      payload = new FormData();
+      payload.append('originalName', upload.name);
+      payload.append('resume', upload.file);
     } else if (body) {
       headers['Content-Type'] = 'application/json';
       payload = JSON.stringify(body);
@@ -40,11 +40,15 @@ async function request(path, {
       signal: controller.signal,
     });
     if (response.status === 204 && method === 'DELETE') return;
+    if (pdf && response.ok && response.headers.get('content-type')?.toLowerCase().startsWith('application/pdf')) {
+      return new Uint8Array(await response.arrayBuffer());
+    }
     const data = await response.json().catch(() => null);
     if (!response.ok) {
       const message = typeof data?.error === 'string' ? data.error : `The server returned ${response.status}.`;
       throw new ApiError(message, response.status, data?.code);
     }
+    if (pdf) throw new ApiError('The server did not return a PDF.');
     if (!data || typeof data !== 'object') throw new ApiError('The server returned an unexpected response.');
     return data;
   } catch (error) {
@@ -83,19 +87,23 @@ function resumesPath(userId) {
 }
 
 export async function listResumes(userId, token) {
-  const { resumes } = await request(resumesPath(userId), { token });
+  const resumes = await request(resumesPath(userId), { token });
   if (!Array.isArray(resumes)) throw new ApiError('The server did not return your resume list.');
   return resumes;
 }
 
 export async function uploadResume(userId, token, name, file) {
-  const { resume } = await request(resumesPath(userId), { token, method: 'POST', upload: { name, file } });
+  const resume = await request(resumesPath(userId), { token, method: 'POST', upload: { name, file } });
   if (typeof resume?._id !== 'string') throw new ApiError('The server did not confirm the upload.');
   return resume;
 }
 
-export function deleteResume(userId, token, resumeId) {
-  return request(`${resumesPath(userId)}/${encodeURIComponent(resumeId)}`, { token, method: 'DELETE' });
+export function deleteResume(resumeId, token) {
+  return request(`/api/resumes/${encodeURIComponent(resumeId)}`, { token, method: 'DELETE' });
+}
+
+export function downloadResume(resumeId, token) {
+  return request(`/api/resumes/${encodeURIComponent(resumeId)}/file`, { token, pdf: true, timeoutMs: 60000 });
 }
 
 function applicationsPath(userId) {
