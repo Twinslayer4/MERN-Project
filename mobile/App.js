@@ -12,6 +12,7 @@ import { DMSans_400Regular, DMSans_600SemiBold } from '@expo-google-fonts/dm-san
 import { DMSerifDisplay_400Regular, DMSerifDisplay_400Regular_Italic } from '@expo-google-fonts/dm-serif-display';
 import { getProfile, hasApi, registerAccount, requestAccountEmail, signIn } from './api.mjs';
 import { Button, Field } from './FormControls';
+import { AdminScreen } from './AdminScreen';
 import { AlertsScreen } from './AlertsScreen';
 import { CalendarScreen } from './CalendarScreen';
 import { ApplicationEditor, ApplicationsScreen } from './ApplicationsScreen';
@@ -159,7 +160,7 @@ function AuthScreen({ mode, changeMode, colors, styles, onSession, onPreview, in
   );
 }
 
-function Profile({ styles, user, demo, notice, busy, onRefresh, onSignOut, onClose }) {
+function Profile({ styles, user, demo, notice, busy, onRefresh, onSignOut, onClose, onOpenAdmin }) {
   const displayName = [user.firstName, user.lastName].filter(Boolean).join(' ') || user.login || 'Nextstep member';
   const initials = displayName.split(/\s+/).slice(0, 2).map(part => part[0]?.toUpperCase()).join('');
   return (
@@ -182,6 +183,7 @@ function Profile({ styles, user, demo, notice, busy, onRefresh, onSignOut, onClo
       </View>
       {!!notice && <Text accessibilityLiveRegion="polite" style={styles.bodyText}>{notice}</Text>}
       {!demo && <Button secondary styles={styles} disabled={busy} title="Refresh profile" onPress={onRefresh} />}
+      {user.role === 'admin' && <Button secondary styles={styles} title="Admin" onPress={onOpenAdmin} />}
       <Button secondary styles={styles} disabled={busy} title={demo ? 'Back to sign in' : 'Log out'} onPress={onSignOut} />
     </View>
   );
@@ -227,13 +229,13 @@ function WorkspacePanel({ styles, active, children, contentStyle, refreshControl
 
 function Workspace({ styles, colors, session, demo, dark, onToggleTheme, ...profileProps }) {
   const [tab, setTab] = useState('overview');
-  const [accountOpen, setAccountOpen] = useState(false);
+  const [accountPage, setAccountPage] = useState(null);
   const [editor, setEditor] = useState(null);
   const { width } = useWindowDimensions();
   const applications = useApplications(session, demo);
   const calendar = useInterviews(session, demo);
   const user = demo ? SAMPLE_USER : session.user;
-  const displayedTab = accountOpen ? 'profile' : tab;
+  const displayedTab = accountPage ?? tab;
   const openEditor = (id = '') => {
     setTab('applications');
     setEditor({ id });
@@ -242,7 +244,8 @@ function Workspace({ styles, colors, session, demo, dark, onToggleTheme, ...prof
   return (
     <>
       <SafeAreaView edges={['top']} style={styles.workspaceChrome}>
-        <AppHeader styles={styles} dark={dark} onToggleTheme={onToggleTheme} workspace onAccount={() => setAccountOpen(value => !value)} />
+        <AppHeader styles={styles} dark={dark} onToggleTheme={onToggleTheme} workspace
+          onAccount={() => setAccountPage(value => value === 'profile' ? null : 'profile')} />
       </SafeAreaView>
       <WorkspacePanel styles={styles} active={displayedTab === 'overview'}>
         <OverviewScreen styles={styles} colors={colors} firstName={user.firstName} demo={demo}
@@ -275,8 +278,14 @@ function Workspace({ styles, colors, session, demo, dark, onToggleTheme, ...prof
         <AlertsScreen styles={styles} colors={colors} token={session?.token} active={displayedTab === 'alerts'} />
       </WorkspacePanel>
       <WorkspacePanel styles={styles} active={displayedTab === 'profile'}>
-        <Profile {...profileProps} styles={styles} demo={demo} user={user} onClose={() => setAccountOpen(false)} />
+        <Profile {...profileProps} styles={styles} demo={demo} user={user} onClose={() => setAccountPage(null)}
+          onOpenAdmin={() => setAccountPage('admin')} />
       </WorkspacePanel>
+      {displayedTab === 'admin' && user.role === 'admin' && (
+        <WorkspacePanel styles={styles} active>
+          <AdminScreen styles={styles} colors={colors} session={session} onClose={() => setAccountPage('profile')} />
+        </WorkspacePanel>
+      )}
       <SafeAreaView edges={['bottom']} style={styles.workspaceNav}>
         <View accessibilityRole="tablist" accessibilityLabel="Workspace navigation"
           style={[styles.workspaceTabs, width <= 360 && styles.compactWorkspaceTabs]}>
@@ -284,7 +293,7 @@ function Workspace({ styles, colors, session, demo, dark, onToggleTheme, ...prof
             const selected = displayedTab === id;
             return (
               <Pressable key={id} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected }}
-                onPress={() => { setAccountOpen(false); setEditor(null); setTab(id); }}
+                onPress={() => { setAccountPage(null); setEditor(null); setTab(id); }}
                 style={({ pressed }) => [styles.workspaceTab, pressed && styles.workspaceTabPressed]}>
                 <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
                   style={[styles.workspaceTabIconFrame, selected && styles.workspaceTabSelected]}>

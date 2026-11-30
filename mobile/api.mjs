@@ -219,6 +219,22 @@ export function searchJobMatches(token) {
   return request('/api/job-matching/search', { token, timeoutMs: 60000 });
 }
 
+export function listAdminUsers(token, { page, search }) {
+  return request(`/api/admin/users?page=${page}&limit=20&search=${encodeURIComponent(search)}`, { token });
+}
+
+export function getAdminUser(token, id) {
+  return request(`/api/admin/users/${encodeURIComponent(id)}`, { token });
+}
+
+export function setAdminUserRole(token, id, role) {
+  return request(`/api/admin/users/${encodeURIComponent(id)}/role`, { token, method: 'PATCH', body: { role } });
+}
+
+export function deleteAdminUser(token, id) {
+  return request(`/api/admin/users/${encodeURIComponent(id)}`, { token, method: 'DELETE' });
+}
+
 export async function getRecommendations(token, resumeId, applicationId) {
   const path = `/api/recommendations/${encodeURIComponent(resumeId)}?applicationId=${encodeURIComponent(applicationId)}`;
   try {
