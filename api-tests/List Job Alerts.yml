@@ -1,0 +1,18 @@
+info:
+  name: List Job Alerts
+  type: http
+  seq: 42
+
+http:
+  method: GET
+  url: "{{baseURL}}/api/alerts/jobs"
+  auth:
+    type: bearer
+    token: "{{token}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

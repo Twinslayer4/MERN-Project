@@ -1,0 +1,21 @@
+info:
+  name: "Read Notification "
+  type: http
+  seq: 44
+
+http:
+  method: PATCH
+  url: /api/alerts/{{notificationId}}/read
+  auth: inherit
+
+runtime:
+  variables:
+    - name: notificationId
+      value: 6b0cd4d74959d4b1093b41c5
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

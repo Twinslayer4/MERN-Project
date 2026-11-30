@@ -12,7 +12,7 @@ http:
       - name: resume
         type: file
         value:
-          - C:\Users\szoff\Downloads\resume.pdf
+          - C:\Users\Cappe\Downloads\Steven_Mejia.pdf
         contentType: application/pdf
   auth:
     type: bearer

@@ -1,0 +1,18 @@
+info:
+  name: Delete Job Alert
+  type: http
+  seq: 43
+
+http:
+  method: DELETE
+  url: "{{baseURL}}/api/alerts/jobs/{{alertId}}"
+  auth:
+    type: bearer
+    token: "{{token}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
