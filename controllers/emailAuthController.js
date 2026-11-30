@@ -64,6 +64,10 @@ exports.forgotPassword = async (req, res, next) => {
   try {
     const email = cleanEmail(req.body?.email);
     if (!email) return res.status(400).json({ error: 'email is required' });
+    const delivery = emailDeliveryMode();
+    if (delivery === 'unavailable') {
+      return res.status(503).json({ error: 'Password reset is temporarily unavailable.' });
+    }
 
     let devResetToken;
     const user = await User.findOne({ email });
@@ -78,6 +82,7 @@ exports.forgotPassword = async (req, res, next) => {
     }
 
     res.status(200).json({
+      delivery,
       message: 'If an account uses that email, a reset link has been sent.',
       // DEV ONLY, for Bruno. NEVER set EXPOSE_EMAIL_TOKENS on the droplet.
       ...(process.env.EXPOSE_EMAIL_TOKENS === 'true' && devResetToken && { devResetToken })
@@ -96,6 +101,9 @@ exports.resetPassword = async (req, res, next) => {
     }
     if (typeof password !== 'string' || password.length < 8) {
       return res.status(400).json({ error: 'password must be at least 8 characters' });
+    }
+    if (Buffer.byteLength(password, 'utf8') > 72) {
+      return res.status(400).json({ error: 'Password must be no more than 72 UTF-8 bytes.' });
     }
 
     const user = await User.findOne({

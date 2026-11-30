@@ -1,4 +1,4 @@
-const baseUrl = process.env.EXPO_PUBLIC_API_URL?.trim().replace(/\/+$/, '');
+const baseUrl = (process.env.EXPO_PUBLIC_API_URL ?? 'https://lamp.cop4331clampproject.com').trim().replace(/\/+$/, '');
 export const hasApi = Boolean(baseUrl);
 const invalidationListeners = new Set();
 
@@ -84,6 +84,10 @@ export function requestAccountEmail(mode, email) {
 
 export function verifyAccountEmail(token) {
   return request('/api/auth/verify-email', { body: { token } });
+}
+
+export function resetAccountPassword(token, password) {
+  return request('/api/auth/reset-password', { body: { token, password } });
 }
 
 export function getProfile(userId, token) {

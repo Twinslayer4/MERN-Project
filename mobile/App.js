@@ -10,7 +10,7 @@ import { useFonts } from 'expo-font';
 import Feather from '@expo/vector-icons/Feather';
 import { DMSans_400Regular, DMSans_600SemiBold } from '@expo-google-fonts/dm-sans';
 import { DMSerifDisplay_400Regular, DMSerifDisplay_400Regular_Italic } from '@expo-google-fonts/dm-serif-display';
-import { getProfile, hasApi, onSessionInvalidated, registerAccount, requestAccountEmail, signIn, verifyAccountEmail } from './api.mjs';
+import { getProfile, hasApi, onSessionInvalidated, registerAccount, requestAccountEmail, resetAccountPassword, signIn, verifyAccountEmail } from './api.mjs';
 import { Button, Field } from './FormControls';
 import { AdminScreen } from './AdminScreen';
 import { AlertsScreen } from './AlertsScreen';
@@ -22,7 +22,7 @@ import { WorkspaceHeading } from './WorkspaceHeading';
 import { makeStyles, palette } from './theme';
 import { useInterviews } from './useInterviews';
 import { useApplications } from './useApplications';
-import { getVerificationToken } from './verification.mjs';
+import { getAccountToken } from './accountLinks.mjs';
 
 const SESSION_KEY = 'nextstep.mobile.session';
 const SAMPLE_USER = {
@@ -44,10 +44,12 @@ const verificationNotice = delivery => delivery === 'server-log'
 function AccountEmailScreen({ mode, initialEmail, initialNotice, changeMode, colors, styles }) {
   const verify = mode === 'verify';
   const [email, setEmail] = useState(initialEmail);
-  const [verification, setVerification] = useState('');
+  const [link, setLink] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmation, setConfirmation] = useState('');
   const [busy, setBusy] = useState('');
   const [requestError, setRequestError] = useState('');
-  const [verificationError, setVerificationError] = useState('');
+  const [linkError, setLinkError] = useState('');
   const [notice, setNotice] = useState(initialNotice);
 
   async function sendLink() {
@@ -60,7 +62,9 @@ function AccountEmailScreen({ mode, initialEmail, initialNotice, changeMode, col
     try {
       const result = await requestAccountEmail(mode, email.trim());
       setNotice(verify ? verificationNotice(result.delivery)
-        : 'If a reset link is needed for that account, check your inbox and spam folder.');
+        : result.delivery === 'server-log'
+          ? 'If that account exists, copy its reset link from the local API logs.'
+          : 'If that account exists, check your inbox and spam folder for a reset link.');
     } catch (err) {
       setRequestError([404, 405].includes(err.status) ? 'This account service is unavailable.' : err.message);
     } finally {
@@ -68,18 +72,21 @@ function AccountEmailScreen({ mode, initialEmail, initialNotice, changeMode, col
     }
   }
 
-  async function confirmEmail() {
+  async function submitLink() {
     if (busy) return;
-    const token = getVerificationToken(verification);
-    if (!token) return setVerificationError('Paste a Nextstep verification link or its token.');
+    const token = getAccountToken(link, verify ? 'verify-email' : 'reset-password');
+    if (!token) return setLinkError(`Paste a Nextstep ${verify ? 'verification' : 'password reset'} link or its token.`);
+    if (!verify && password.length < 8) return setLinkError('Use at least 8 characters for your new password.');
+    if (!verify && password !== confirmation) return setLinkError('Passwords do not match.');
     Keyboard.dismiss();
-    setBusy('verifying');
-    setVerificationError('');
+    setBusy('submitting');
+    setLinkError('');
     try {
-      await verifyAccountEmail(token);
-      changeMode('login', '', 'Email verified. You can now sign in.');
+      if (verify) await verifyAccountEmail(token);
+      else await resetAccountPassword(token, password);
+      changeMode('login', '', verify ? 'Email verified. You can now sign in.' : 'Password updated. Sign in with your new password.');
     } catch (err) {
-      setVerificationError(err.message);
+      setLinkError(err.message);
     } finally {
       setBusy('');
     }
@@ -91,7 +98,7 @@ function AccountEmailScreen({ mode, initialEmail, initialNotice, changeMode, col
       <Text accessibilityRole="header" style={styles.formTitle}>{verify ? 'Verify your email.' : 'Forgot password?'}</Text>
       <Text style={styles.bodyText}>{verify
         ? 'Request a link for your account, then paste it below to verify here.'
-        : 'Enter the email address associated with your account to request a password reset link.'}</Text>
+        : 'Request a reset link for your account, then paste it below to choose a new password.'}</Text>
       <Field styles={styles} colors={colors} label="Email address" value={email} editable={!busy}
         autoComplete="email" keyboardType="email-address" autoCapitalize="none" placeholder="you@example.com"
         onChangeText={value => { setEmail(value); setNotice(''); setRequestError(''); }} />
@@ -99,14 +106,20 @@ function AccountEmailScreen({ mode, initialEmail, initialNotice, changeMode, col
       <Button styles={styles} disabled={Boolean(busy) || !hasApi} onPress={sendLink}
         title={busy === 'sending' ? 'Requesting link…' : verify ? 'Request verification link' : 'Send reset link'} />
       {!!notice && <Text accessibilityLiveRegion="polite" style={styles.bodyText}>{notice}</Text>}
-      {verify && <>
-        <Field styles={styles} colors={colors} label="Verification link or token" value={verification} editable={!busy}
-          autoComplete="off" autoCorrect={false} autoCapitalize="none" maxLength={2048}
-          onChangeText={value => { setVerification(value); setVerificationError(''); }} />
-        {!!verificationError && <Text accessibilityRole="alert" style={styles.error}>{verificationError}</Text>}
-        <Button styles={styles} disabled={Boolean(busy) || !hasApi || !verification.trim()} onPress={confirmEmail}
-          title={busy === 'verifying' ? 'Verifying…' : 'Verify email'} />
+      <Field styles={styles} colors={colors} label={verify ? 'Verification link or token' : 'Reset link or token'}
+        value={link} editable={!busy} autoComplete="off" autoCorrect={false} autoCapitalize="none" maxLength={2048}
+        onChangeText={value => { setLink(value); setLinkError(''); }} />
+      {!verify && <>
+        <Field styles={styles} colors={colors} label="New password" password autoComplete="new-password"
+          value={password} editable={!busy} autoCapitalize="none" maxLength={72}
+          onChangeText={value => { setPassword(value); setLinkError(''); }} />
+        <Field styles={styles} colors={colors} label="Confirm password" password autoComplete="new-password"
+          value={confirmation} editable={!busy} autoCapitalize="none" maxLength={72}
+          onChangeText={value => { setConfirmation(value); setLinkError(''); }} />
       </>}
+      {!!linkError && <Text accessibilityRole="alert" style={styles.error}>{linkError}</Text>}
+      <Button styles={styles} disabled={Boolean(busy) || !hasApi || !link.trim() || (!verify && (!password || !confirmation))}
+        onPress={submitLink} title={busy === 'submitting' ? (verify ? 'Verifying…' : 'Resetting…') : (verify ? 'Verify email' : 'Reset password')} />
       <Button styles={styles} secondary disabled={Boolean(busy)} onPress={() => changeMode('login')} title="← Back to login" />
     </View>
   );
@@ -366,7 +379,6 @@ function Nextstep() {
   const [accountEmail, setAccountEmail] = useState('');
   const [session, setSession] = useState(null);
   const [demo, setDemo] = useState(false);
-  const [created, setCreated] = useState(false);
   const [restoring, setRestoring] = useState(hasApi);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
@@ -438,7 +450,6 @@ function Nextstep() {
       await SecureStore.deleteItemAsync(SESSION_KEY);
       setSession(null);
       setMode('login');
-      setCreated(false);
       setNotice('');
     } catch {
       setNotice('Could not clear the saved session. Please try again.');
