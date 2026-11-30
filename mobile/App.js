@@ -10,7 +10,7 @@ import { useFonts } from 'expo-font';
 import Feather from '@expo/vector-icons/Feather';
 import { DMSans_400Regular, DMSans_600SemiBold } from '@expo-google-fonts/dm-sans';
 import { DMSerifDisplay_400Regular, DMSerifDisplay_400Regular_Italic } from '@expo-google-fonts/dm-serif-display';
-import { getProfile, hasApi, onSessionInvalidated, registerAccount, requestAccountEmail, signIn } from './api.mjs';
+import { getProfile, hasApi, onSessionInvalidated, registerAccount, requestAccountEmail, signIn, verifyAccountEmail } from './api.mjs';
 import { Button, Field } from './FormControls';
 import { AdminScreen } from './AdminScreen';
 import { AlertsScreen } from './AlertsScreen';
@@ -22,6 +22,7 @@ import { WorkspaceHeading } from './WorkspaceHeading';
 import { makeStyles, palette } from './theme';
 import { useInterviews } from './useInterviews';
 import { useApplications } from './useApplications';
+import { getVerificationToken } from './verification.mjs';
 
 const SESSION_KEY = 'nextstep.mobile.session';
 const SAMPLE_USER = {
@@ -36,28 +37,51 @@ const WORKSPACE_TABS = [
 ];
 
 const validEmail = value => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
+const verificationNotice = delivery => delivery === 'server-log'
+  ? 'This local server puts verification links in the Docker API logs. If your account needs verification, copy the latest link and paste it below.'
+  : 'If your account needs verification, check your inbox and spam folder for a link.';
 
-function AccountEmailScreen({ mode, initialEmail, changeMode, colors, styles }) {
+function AccountEmailScreen({ mode, initialEmail, initialNotice, changeMode, colors, styles }) {
   const verify = mode === 'verify';
   const [email, setEmail] = useState(initialEmail);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const [sent, setSent] = useState(false);
+  const [verification, setVerification] = useState('');
+  const [busy, setBusy] = useState('');
+  const [requestError, setRequestError] = useState('');
+  const [verificationError, setVerificationError] = useState('');
+  const [notice, setNotice] = useState(initialNotice);
 
-  async function submit() {
+  async function sendLink() {
     if (busy) return;
-    if (!validEmail(email)) return setError('Enter a valid email address.');
+    if (!validEmail(email)) return setRequestError('Enter a valid email address.');
     Keyboard.dismiss();
-    setBusy(true);
-    setSent(false);
-    setError('');
+    setBusy('sending');
+    setNotice('');
+    setRequestError('');
     try {
-      await requestAccountEmail(mode, email.trim());
-      setSent(true);
+      const result = await requestAccountEmail(mode, email.trim());
+      setNotice(verify ? verificationNotice(result.delivery)
+        : 'If a reset link is needed for that account, check your inbox and spam folder.');
     } catch (err) {
-      setError([404, 405].includes(err.status) ? 'This account service is unavailable.' : err.message);
+      setRequestError([404, 405].includes(err.status) ? 'This account service is unavailable.' : err.message);
     } finally {
-      setBusy(false);
+      setBusy('');
+    }
+  }
+
+  async function confirmEmail() {
+    if (busy) return;
+    const token = getVerificationToken(verification);
+    if (!token) return setVerificationError('Paste a Nextstep verification link or its token.');
+    Keyboard.dismiss();
+    setBusy('verifying');
+    setVerificationError('');
+    try {
+      await verifyAccountEmail(token);
+      changeMode('login', '', 'Email verified. You can now sign in.');
+    } catch (err) {
+      setVerificationError(err.message);
+    } finally {
+      setBusy('');
     }
   }
 
@@ -66,18 +90,24 @@ function AccountEmailScreen({ mode, initialEmail, changeMode, colors, styles }) 
       <Text style={styles.eyebrow}>ACCOUNT SECURITY</Text>
       <Text accessibilityRole="header" style={styles.formTitle}>{verify ? 'Verify your email.' : 'Forgot password?'}</Text>
       <Text style={styles.bodyText}>{verify
-        ? 'Open the link in your verification email to confirm your account.'
+        ? 'Request a link for your account, then paste it below to verify here.'
         : 'Enter the email address associated with your account to request a password reset link.'}</Text>
       <Field styles={styles} colors={colors} label="Email address" value={email} editable={!busy}
         autoComplete="email" keyboardType="email-address" autoCapitalize="none" placeholder="you@example.com"
-        onChangeText={value => { setEmail(value); setSent(false); setError(''); }} />
-      {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
-      {sent && <Text accessibilityLiveRegion="polite" style={styles.bodyText}>
-        If a link is needed for that account, check your inbox and spam folder for an email.
-      </Text>}
-      <Button styles={styles} disabled={busy || !hasApi} onPress={submit}
-        title={busy ? 'Sending request…' : verify ? 'Resend verification email' : 'Send reset link'} />
-      <Button styles={styles} secondary disabled={busy} onPress={() => changeMode('login')} title="← Back to login" />
+        onChangeText={value => { setEmail(value); setNotice(''); setRequestError(''); }} />
+      {!!requestError && <Text accessibilityRole="alert" style={styles.error}>{requestError}</Text>}
+      <Button styles={styles} disabled={Boolean(busy) || !hasApi} onPress={sendLink}
+        title={busy === 'sending' ? 'Requesting link…' : verify ? 'Request verification link' : 'Send reset link'} />
+      {!!notice && <Text accessibilityLiveRegion="polite" style={styles.bodyText}>{notice}</Text>}
+      {verify && <>
+        <Field styles={styles} colors={colors} label="Verification link or token" value={verification} editable={!busy}
+          autoComplete="off" autoCorrect={false} autoCapitalize="none" maxLength={2048}
+          onChangeText={value => { setVerification(value); setVerificationError(''); }} />
+        {!!verificationError && <Text accessibilityRole="alert" style={styles.error}>{verificationError}</Text>}
+        <Button styles={styles} disabled={Boolean(busy) || !hasApi || !verification.trim()} onPress={confirmEmail}
+          title={busy === 'verifying' ? 'Verifying…' : 'Verify email'} />
+      </>}
+      <Button styles={styles} secondary disabled={Boolean(busy)} onPress={() => changeMode('login')} title="← Back to login" />
     </View>
   );
 }
@@ -106,10 +136,10 @@ function AuthScreen({ mode, changeMode, colors, styles, onSession, onPreview, in
     setBusy(true);
     try {
       if (registering) {
-        const { needsVerification } = await registerAccount({
+        const { needsVerification, delivery } = await registerAccount({
           login, password, firstName: firstName.trim(), lastName: lastName.trim(), email: email.trim(),
         });
-        if (needsVerification) changeMode('verify', email.trim());
+        if (needsVerification) changeMode('verify', email.trim(), verificationNotice(delivery));
         else changeMode('login', '', 'Account created. Sign in to continue.');
       } else {
         await onSession(await signIn({ login, password }));
@@ -451,7 +481,8 @@ function Nextstep() {
               </SafeAreaView>
               <ScrollView key={mode} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
                 {mode === 'forgot' || mode === 'verify' ? (
-                  <AccountEmailScreen mode={mode} changeMode={changeMode} colors={colors} styles={styles} initialEmail={accountEmail} />
+                  <AccountEmailScreen mode={mode} changeMode={changeMode} colors={colors} styles={styles}
+                    initialEmail={accountEmail} initialNotice={notice} />
                 ) : (
                   <AuthScreen mode={mode} changeMode={changeMode} colors={colors} styles={styles}
                     onSession={startSession} onPreview={() => setDemo(true)} initialNotice={notice} />

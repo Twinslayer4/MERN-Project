@@ -74,12 +74,16 @@ export async function signIn(body) {
 export async function registerAccount(body) {
   const result = await request('/api/users', { body });
   if (typeof result.user?._id !== 'string') throw new ApiError('The server did not confirm account creation.');
-  return { needsVerification: !result.token };
+  return { needsVerification: !result.token, delivery: result.delivery };
 }
 
 export function requestAccountEmail(mode, email) {
   const path = mode === 'verify' ? 'resend-verification' : 'forgot-password';
   return request(`/api/auth/${path}`, { body: { email } });
+}
+
+export function verifyAccountEmail(token) {
+  return request('/api/auth/verify-email', { body: { token } });
 }
 
 export function getProfile(userId, token) {

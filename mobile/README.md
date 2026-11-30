@@ -19,12 +19,18 @@ Scan the Metro QR with the iPhone Camera app or **Scan QR code** in Expo Go on A
 
 If the phone can reach Metro but cannot reach port 5000, set `EXPO_PUBLIC_API_URL=http://192.168.1.42:8081` and `NEXTSTEP_DEV_API_PROXY=1` in `.env.local`, with the computer’s current address. Restart Metro. Verify `/api/ping` from the phone before signing in.
 
+## Verify your email on mobile
+
+On the sign-in screen, tap **Need to verify your email?** and request a link for your account. Paste the link or its token in **Verification link or token**, then tap **Verify email** and sign in. The app completes verification using the API.
+
+With local Docker and no mail sender configured, the API prints links to its logs. From the repository root, run `docker compose logs --tail 100 api` and copy the newest verification link for your account. To deliver links to an actual inbox, configure `BREVO_API_KEY` and `EMAIL_FROM` on the backend and set `FRONTEND_URL` to the web client’s address.
+
 ## Shared workflows
 
 | Workflow | API |
 | --- | --- |
 | Sign-in, registration, profile | `POST /api/auth/login`, `POST /api/users`, `GET /api/users/:userId` |
-| Email verification and recovery | `POST /api/auth/resend-verification`, `POST /api/auth/forgot-password`. The emailed links open the web client. Set `FRONTEND_URL` on the backend to the web URL in use. |
+| Email verification and recovery | `POST /api/auth/resend-verification`, `POST /api/auth/verify-email`, `POST /api/auth/forgot-password` |
 | Applications and posting lookup | `GET` and `POST /api/users/:userId/applications`, `GET`, `PATCH`, and `DELETE /api/applications/:id`, `POST /api/lookup/job`, `GET /api/lookup/company` |
 | Resumes | `GET` and `POST /api/users/:userId/resumes`, `GET /api/resumes/:id/file`, `DELETE /api/resumes/:id`. Select PDF files up to 5 MB. Downloads open the device’s share sheet. |
 | Interviews | `GET` and `POST /api/users/:userId/interviews`, `PATCH` and `DELETE /api/interviews/:id`. Schedule from Calendar or from an application’s details. The date and time remain as entered on either platform. |
