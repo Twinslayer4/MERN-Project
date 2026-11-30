@@ -6,7 +6,7 @@ import { WorkspaceHeading } from './WorkspaceHeading';
 
 const username = user => [user.firstName, user.lastName].filter(Boolean).join(' ') || user.login;
 
-export function AdminScreen({ styles, colors, session, onClose }) {
+export function AdminScreen({ styles, colors, session }) {
   const token = session.token;
   const [query, setQuery] = useState('');
   const [search, setSearch] = useState('');
@@ -75,7 +75,6 @@ export function AdminScreen({ styles, colors, session, onClose }) {
 
   const disabled = busy || loading;
   return <View style={styles.workspacePage}>
-    <Button styles={styles} secondary title="← Back to account" onPress={onClose} />
     <WorkspaceHeading styles={styles} title="Admin" description="Search and manage Nextstep accounts." />
     {!!error && <View style={styles.card}>
       <Text accessibilityRole="alert" style={styles.error}>{error}</Text>

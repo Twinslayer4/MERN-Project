@@ -1,6 +1,6 @@
 # Nextstep mobile
 
-The iOS and Android app uses the same account and API as the Nextstep web app. Its five primary tabs are **Overview**, **Applications**, **Resumes**, **Calendar**, and **Alerts**. Open the account menu in the header for your profile, **Log out**, and **Admin** if your account has the admin role.
+The iOS and Android app uses the same account and API as the Nextstep web app. Its primary tabs are **Overview**, **Applications**, **Resumes**, **Calendar**, and **Alerts**. Administrators also see the **Admin** tab. Open the account menu in the header to view your profile or log out.
 
 ## Run on a phone
 
