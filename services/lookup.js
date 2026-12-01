@@ -4,6 +4,7 @@ const dns = require('dns').promises;
 const net = require('net');
 
 const UA = 'JobTrackerStudentProject/1.0';
+const unavailablePosting = 'This posting is unavailable. Check the link or enter the job details manually.';
 
 function isPrivate(ip) {
   if (net.isIPv6(ip)) {
@@ -45,7 +46,7 @@ async function safeFetch(raw) {
       throw new Error('This site restricts automatic imports. Open the posting and enter its details manually.');
     }
     if (res.status === 404 || res.status === 410) {
-      throw new Error('This posting is unavailable. Check the link or enter the job details manually.');
+      throw new Error(unavailablePosting);
     }
     if (!res.ok) throw new Error(`Site returned ${res.status}`);
     return { url, body: await res.text() };
@@ -88,6 +89,11 @@ async function importJob(rawUrl) {
   if (greenhouse) return greenhouse;
 
   const { url: resolvedUrl, body } = await safeFetch(url);
+  if (resolvedUrl.hostname === 'apply.workable.com' && /^\/(?:[a-z\d_-]+\/?)?$/i.test(resolvedUrl.pathname)) {
+    const requestedWorkableJob = url.hostname === 'apply.workable.com'
+      && /^(?:\/[a-z\d_-]+)?\/j\/[a-z\d]+(?:\/apply)?\/?$/i.test(url.pathname);
+    throw new Error(requestedWorkableJob ? unavailablePosting : 'Open an individual job posting and paste that link.');
+  }
   const workable = await workableJob(resolvedUrl);
   if (workable) return workable;
 

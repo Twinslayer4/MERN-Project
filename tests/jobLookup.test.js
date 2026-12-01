@@ -70,6 +70,22 @@ test('resolves a Workable application short link and matches the specific job in
   });
 });
 
+test('rejects an expired Workable posting that redirects to the company board', async t => {
+  const expired = 'https://apply.workable.com/example/j/ABC123/apply/';
+  const board = 'https://apply.workable.com/example/';
+  mockPages(t, {
+    [expired]: () => Response.redirect(board, 302),
+    [board]: () => new Response('<title>Example Co - Current Openings</title>'),
+  });
+  await assert.rejects(importJob(expired), /posting is unavailable.*enter the job details manually/);
+});
+
+test('asks for an individual posting when given a Workable company board', async t => {
+  const board = 'https://apply.workable.com/example/';
+  mockPages(t, { [board]: () => new Response('<title>Example Co - Current Openings</title>') });
+  await assert.rejects(importJob(board), /individual job posting/);
+});
+
 test('asks for an individual posting when given a Greenhouse job listing page', async t => {
   mockPages(t, {});
   await assert.rejects(importJob('https://job-boards.greenhouse.io/example'), /individual job posting/);
