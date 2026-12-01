@@ -36,7 +36,7 @@ With local Docker and no mail sender configured, the API prints links to its log
 | Applications and posting lookup | `GET` and `POST /api/users/:userId/applications`, `GET`, `PATCH`, and `DELETE /api/applications/:id`, `POST /api/lookup/job`, `GET /api/lookup/company` |
 | Resumes | `GET` and `POST /api/users/:userId/resumes`, `GET /api/resumes/:id/file`, `DELETE /api/resumes/:id`. Select PDF files up to 5 MB. Downloads open the device’s share sheet. |
 | Interviews | `GET` and `POST /api/users/:userId/interviews`, `PATCH` and `DELETE /api/interviews/:id`. Schedule from Calendar or from an application’s details. The date and time remain as entered on either platform. |
-| Alerts and job matches | `/api/alerts`, `/api/alerts/jobs`, and `/api/job-matching`. Both clients share saved preferences and unread state. **Check for job matches** runs an on-demand search. |
+| Alerts and job matches | `/api/alerts`, `/api/alerts/jobs`, and `/api/job-matching`. See interviews in the next seven days, run an on-demand job search, open or remove matches, and share saved preferences and unread state with the web app. |
 | Tailored resume feedback | `/api/recommendations`. Open an application, save its job description, and choose a saved PDF. View or regenerate the same saved feedback on either platform. Generation requires `GEMINI_API_KEY` on the server. |
 | Admin | `/api/admin/users`. Admins can search accounts, view details, change roles, and delete another account. |
 

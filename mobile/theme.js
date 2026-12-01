@@ -135,7 +135,6 @@ export function makeStyles(c, fonts) {
     calendarEventRow: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: c.panel, borderWidth: 1, borderColor: c.line, borderRadius: 12, padding: 14 },
     calendarHomeEvent: { flexDirection: 'row', borderTopWidth: 1, borderColor: c.line, paddingTop: 10 },
     calendarEventTime: { color: c.accent, fontFamily: semibold, fontSize: 14, lineHeight: 20, marginTop: 4 },
-    calendarJump: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, borderRadius: 10, paddingHorizontal: 12 },
     calendarTypes: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     calendarType: { borderRadius: 9, borderWidth: 1, borderColor: c.line, minHeight: 44, paddingHorizontal: 10, paddingVertical: 6, justifyContent: 'center' },
     calendarTypeSelected: { backgroundColor: c.tint, borderColor: c.accent },

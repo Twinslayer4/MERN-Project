@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator, BackHandler, Keyboard, KeyboardAvoidingView, Platform, Pressable,
+  ActivityIndicator, AppState, BackHandler, Keyboard, KeyboardAvoidingView, Platform, Pressable,
   RefreshControl, ScrollView, Text, View, useColorScheme, useWindowDimensions,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -274,6 +274,7 @@ function Workspace({ styles, colors, session, demo, dark, onToggleTheme, ...prof
   const [tab, setTab] = useState('overview');
   const [showProfile, setShowProfile] = useState(false);
   const [editor, setEditor] = useState(null);
+  const [now, setNow] = useState(() => new Date());
   const { width } = useWindowDimensions();
   const applications = useApplications(session, demo);
   const calendar = useInterviews(session, demo);
@@ -282,6 +283,13 @@ function Workspace({ styles, colors, session, demo, dark, onToggleTheme, ...prof
   const tabs = isAdmin ? [...WORKSPACE_TABS, ADMIN_TAB] : WORKSPACE_TABS;
   const workspaceTab = tab === 'admin' && !isAdmin ? 'overview' : tab;
   const displayedTab = showProfile ? 'profile' : workspaceTab;
+
+  useEffect(() => {
+    const updateClock = () => setNow(new Date());
+    const timer = setInterval(updateClock, 30_000);
+    const listener = AppState.addEventListener('change', state => { if (state === 'active') updateClock(); });
+    return () => { clearInterval(timer); listener.remove(); };
+  }, []);
 
   useEffect(() => {
     if (!showProfile && !editor && workspaceTab !== 'admin') return;
@@ -299,6 +307,14 @@ function Workspace({ styles, colors, session, demo, dark, onToggleTheme, ...prof
     setEditor({ id });
   };
 
+  function openTab(id) {
+    setShowProfile(false);
+    setEditor(null);
+    setTab(id);
+    if (['overview', 'alerts', 'calendar'].includes(id)) calendar.refresh();
+    if (['overview', 'applications'].includes(id)) applications.refresh();
+  }
+
   return (
     <>
       <SafeAreaView edges={['top']} style={styles.workspaceChrome}>
@@ -307,8 +323,8 @@ function Workspace({ styles, colors, session, demo, dark, onToggleTheme, ...prof
       </SafeAreaView>
       <WorkspacePanel styles={styles} active={displayedTab === 'overview'}>
         <OverviewScreen styles={styles} colors={colors} firstName={user.firstName} demo={demo}
-          applications={applications} calendar={calendar} onOpenCalendar={() => setTab('calendar')}
-          onOpenApplications={() => setTab('applications')} onOpenApplication={openEditor} onAdd={() => openEditor()} />
+          applications={applications} calendar={calendar} now={now} onOpenCalendar={() => openTab('calendar')}
+          onOpenApplications={() => openTab('applications')} onOpenApplication={openEditor} onAdd={() => openEditor()} />
       </WorkspacePanel>
       <WorkspacePanel styles={styles} active={displayedTab === 'applications' && !editor}
         refreshControl={demo ? undefined : <RefreshControl refreshing={applications.loading}
@@ -327,13 +343,14 @@ function Workspace({ styles, colors, session, demo, dark, onToggleTheme, ...prof
           <RefreshControl refreshing={calendar.loading && calendar.interviews !== null}
             onRefresh={calendar.refresh} tintColor={colors.accent} colors={[colors.accent]} />
         )}>
-        <CalendarScreen styles={styles} colors={colors} dark={dark} demo={demo} calendar={calendar} />
+        <CalendarScreen styles={styles} colors={colors} dark={dark} demo={demo} calendar={calendar} now={now} />
       </WorkspacePanel>
       <WorkspacePanel styles={styles} active={displayedTab === 'resumes'}>
         <ResumeSection styles={styles} colors={colors} session={session} demo={demo} disabled={profileProps.busy} />
       </WorkspacePanel>
       <WorkspacePanel styles={styles} active={displayedTab === 'alerts'}>
-        <AlertsScreen styles={styles} colors={colors} token={session?.token} active={displayedTab === 'alerts'} />
+        <AlertsScreen styles={styles} colors={colors} token={session?.token} active={displayedTab === 'alerts'}
+          calendar={calendar} now={now} onOpenCalendar={() => openTab('calendar')} onOpenApplications={() => openTab('applications')} />
       </WorkspacePanel>
       <WorkspacePanel styles={styles} active={displayedTab === 'profile'}>
         <Profile {...profileProps} styles={styles} demo={demo} user={user} onClose={() => setShowProfile(false)} />
@@ -350,7 +367,7 @@ function Workspace({ styles, colors, session, demo, dark, onToggleTheme, ...prof
             const selected = displayedTab === id;
             return (
               <Pressable key={id} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected }}
-                onPress={() => { setShowProfile(false); setEditor(null); setTab(id); }}
+                onPress={() => openTab(id)}
                 style={({ pressed }) => [styles.workspaceTab, pressed && styles.workspaceTabPressed]}>
                 <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
                   style={[styles.workspaceTabIconFrame, selected && styles.workspaceTabSelected]}>

@@ -234,6 +234,10 @@ export function searchJobMatches(token) {
   return request('/api/job-matching/search', { token, timeoutMs: 60000 });
 }
 
+export function deleteMatchedJob(token, id) {
+  return request(`/api/job-matching/${encodeURIComponent(id)}`, { token, method: 'DELETE' });
+}
+
 export function listAdminUsers(token, { page, search }) {
   return request(`/api/admin/users?page=${page}&limit=20&search=${encodeURIComponent(search)}`, { token });
 }
