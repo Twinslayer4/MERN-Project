@@ -107,7 +107,8 @@ function AccountEmailScreen({ mode, initialEmail, initialNotice, changeMode, col
         autoComplete="email" keyboardType="email-address" autoCapitalize="none" placeholder="you@example.com"
         onChangeText={value => { setEmail(value); setNotice(''); setRequestError(''); }} />
       {!!requestError && <Text accessibilityRole="alert" style={styles.error}>{requestError}</Text>}
-      <Button styles={styles} disabled={Boolean(busy) || !hasApi} onPress={sendEmail}
+      <Button styles={styles} style={!verify && styles.recoverySubmit} labelStyle={!verify && styles.recoverySubmitLabel}
+        disabled={Boolean(busy) || !hasApi} onPress={sendEmail}
         title={busy === 'sending' ? 'Sending email…' : verify ? 'Request verification link' : 'Email reset code'} />
       {!!notice && <Text accessibilityLiveRegion="polite" style={styles.bodyText}>{notice}</Text>}
       <Field styles={styles} colors={colors} label={verify ? 'Verification link or token' : 'Reset code'}
@@ -122,9 +123,12 @@ function AccountEmailScreen({ mode, initialEmail, initialNotice, changeMode, col
           onChangeText={value => { setConfirmation(value); setTokenError(''); }} />
       </>}
       {!!tokenError && <Text accessibilityRole="alert" style={styles.error}>{tokenError}</Text>}
-      <Button styles={styles} disabled={Boolean(busy) || !hasApi || !tokenInput.trim() || (!verify && (!password || !confirmation))}
+      <Button styles={styles} style={!verify && styles.recoverySubmit} labelStyle={!verify && styles.recoverySubmitLabel}
+        disabled={Boolean(busy) || !hasApi || !tokenInput.trim() || (!verify && (!password || !confirmation))}
         onPress={submitToken} title={busy === 'submitting' ? (verify ? 'Verifying…' : 'Resetting…') : (verify ? 'Verify email' : 'Reset password')} />
-      <Button styles={styles} secondary disabled={Boolean(busy)} onPress={() => changeMode('login')} title="← Back to login" />
+      <Button styles={styles} secondary={verify} style={!verify && styles.recoveryBack}
+        labelStyle={!verify && styles.recoveryLinkLabel} disabled={Boolean(busy)}
+        onPress={() => changeMode('login')} title="← Back to login" />
     </View>
   );
 }
@@ -187,7 +191,7 @@ function AuthScreen({ mode, changeMode, colors, styles, onSession, onPreview, in
         {registering && field('email', 'Email', { autoComplete: 'email', autoCapitalize: 'none', keyboardType: 'email-address', placeholder: 'you@example.com' })}
         {field('password', 'Password', { password: true, autoComplete: registering ? 'new-password' : 'current-password', autoCapitalize: 'none', placeholder: 'Your password' })}
         {!registering && hasApi && <Pressable disabled={busy} accessibilityRole="button" style={styles.switch}
-          onPress={() => changeMode('forgot')}><Text style={styles.link}>Forgot password?</Text></Pressable>}
+          onPress={() => changeMode('forgot')}><Text style={[styles.link, styles.recoveryLinkLabel]}>Forgot password?</Text></Pressable>}
         {!!error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>{error}</Text>}
         <Button styles={styles} disabled={busy} onPress={submit}
           title={busy ? (registering ? 'Creating account…' : 'Signing in…') : (registering ? 'Create your account ↗' : 'Sign in to your workspace ↗')} />

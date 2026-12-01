@@ -1,17 +1,21 @@
 import { StyleSheet } from 'react-native';
 
+const recoveryGreen = '#294736';
+
 export const palette = {
   light: {
     background: '#f5f4ef', panel: '#faf9f5', field: '#ffffff', ink: '#17251f',
     muted: '#53635b', accent: '#3c654d', button: '#17251f', onButton: '#ffffff',
     line: '#dcded7', tint: '#e6e7df', ornament: '#879782', error: '#9c3b3c',
     danger: '#963e3e', dangerLine: '#d9b6b6', interview: '#fff2c6', onInterview: '#6a4d00',
+    recoveryLink: recoveryGreen,
   },
   dark: {
     background: '#161d19', panel: '#202a24', field: '#1a231e', ink: '#f3f4ee',
     muted: '#bac4bc', accent: '#c5d78a', button: '#d7f36b', onButton: '#17251f',
     line: '#3c4c42', tint: '#293a30', ornament: '#819174', error: '#f3a8a4',
     danger: '#f3a8a4', dangerLine: '#a97170', interview: '#51442a', onInterview: '#ffe6a0',
+    recoveryLink: '#b5d0bc',
   },
 };
 
@@ -89,6 +93,10 @@ export function makeStyles(c, fonts) {
     outlineLabel: { color: c.accent },
     dangerOutline: { borderColor: c.dangerLine },
     dangerLabel: { color: c.danger },
+    recoverySubmit: { backgroundColor: recoveryGreen },
+    recoverySubmitLabel: { color: '#ffffff' },
+    recoveryBack: { backgroundColor: 'transparent' },
+    recoveryLinkLabel: { color: c.recoveryLink },
     busy: { opacity: 0.55 },
     switch: { alignItems: 'center', minHeight: 44, justifyContent: 'center' },
     bodyText: { color: c.muted, fontFamily: body, fontSize: 14, lineHeight: 20 },
