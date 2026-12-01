@@ -45,15 +45,15 @@ const verificationNotice = delivery => delivery === 'server-log'
 function AccountEmailScreen({ mode, initialEmail, initialNotice, changeMode, colors, styles }) {
   const verify = mode === 'verify';
   const [email, setEmail] = useState(initialEmail);
-  const [link, setLink] = useState('');
+  const [tokenInput, setTokenInput] = useState('');
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
   const [busy, setBusy] = useState('');
   const [requestError, setRequestError] = useState('');
-  const [linkError, setLinkError] = useState('');
+  const [tokenError, setTokenError] = useState('');
   const [notice, setNotice] = useState(initialNotice);
 
-  async function sendLink() {
+  async function sendEmail() {
     if (busy) return;
     if (!validEmail(email)) return setRequestError('Enter a valid email address.');
     Keyboard.dismiss();
@@ -64,8 +64,8 @@ function AccountEmailScreen({ mode, initialEmail, initialNotice, changeMode, col
       const result = await requestAccountEmail(mode, email.trim());
       setNotice(verify ? verificationNotice(result.delivery)
         : result.delivery === 'server-log'
-          ? 'If that account exists, copy its reset link from the local API logs.'
-          : 'If that account exists, check your inbox and spam folder for a reset link.');
+          ? 'If that account exists, copy the reset code or link from the local API logs.'
+          : 'If that account exists, check your inbox and spam folder for reset instructions. Paste the code or link here.');
     } catch (err) {
       setRequestError([404, 405].includes(err.status) ? 'This account service is unavailable.' : err.message);
     } finally {
@@ -73,21 +73,24 @@ function AccountEmailScreen({ mode, initialEmail, initialNotice, changeMode, col
     }
   }
 
-  async function submitLink() {
+  async function submitToken() {
     if (busy) return;
-    const token = getAccountToken(link, verify ? 'verify-email' : 'reset-password');
-    if (!token) return setLinkError(`Paste a Nextstep ${verify ? 'verification' : 'password reset'} link or its token.`);
-    if (!verify && password.length < 8) return setLinkError('Use at least 8 characters for your new password.');
-    if (!verify && password !== confirmation) return setLinkError('Passwords do not match.');
+    const token = getAccountToken(tokenInput, verify ? 'verify-email' : 'reset-password');
+    if (!token) {
+      return setTokenError(verify ? 'Paste a Nextstep verification link or its token.'
+        : 'Paste the code or link from your Nextstep reset email.');
+    }
+    if (!verify && password.length < 8) return setTokenError('Use at least 8 characters for your new password.');
+    if (!verify && password !== confirmation) return setTokenError('Passwords do not match.');
     Keyboard.dismiss();
     setBusy('submitting');
-    setLinkError('');
+    setTokenError('');
     try {
       if (verify) await verifyAccountEmail(token);
       else await resetAccountPassword(token, password);
       changeMode('login', '', verify ? 'Email verified. You can now sign in.' : 'Password updated. Sign in with your new password.');
     } catch (err) {
-      setLinkError(err.message);
+      setTokenError(err.message);
     } finally {
       setBusy('');
     }
@@ -99,28 +102,28 @@ function AccountEmailScreen({ mode, initialEmail, initialNotice, changeMode, col
       <Text accessibilityRole="header" style={styles.formTitle}>{verify ? 'Verify your email.' : 'Forgot password?'}</Text>
       <Text style={styles.bodyText}>{verify
         ? 'Request a link for your account, then paste it below to verify here.'
-        : 'Request a reset link for your account, then paste it below to choose a new password.'}</Text>
+        : 'Request a reset code by email and paste it here to choose a new password.'}</Text>
       <Field styles={styles} colors={colors} label="Email address" value={email} editable={!busy}
         autoComplete="email" keyboardType="email-address" autoCapitalize="none" placeholder="you@example.com"
         onChangeText={value => { setEmail(value); setNotice(''); setRequestError(''); }} />
       {!!requestError && <Text accessibilityRole="alert" style={styles.error}>{requestError}</Text>}
-      <Button styles={styles} disabled={Boolean(busy) || !hasApi} onPress={sendLink}
-        title={busy === 'sending' ? 'Requesting link…' : verify ? 'Request verification link' : 'Send reset link'} />
+      <Button styles={styles} disabled={Boolean(busy) || !hasApi} onPress={sendEmail}
+        title={busy === 'sending' ? 'Sending email…' : verify ? 'Request verification link' : 'Email reset code'} />
       {!!notice && <Text accessibilityLiveRegion="polite" style={styles.bodyText}>{notice}</Text>}
-      <Field styles={styles} colors={colors} label={verify ? 'Verification link or token' : 'Reset link or token'}
-        value={link} editable={!busy} autoComplete="off" autoCorrect={false} autoCapitalize="none" maxLength={2048}
-        onChangeText={value => { setLink(value); setLinkError(''); }} />
+      <Field styles={styles} colors={colors} label={verify ? 'Verification link or token' : 'Reset code or link'}
+        value={tokenInput} editable={!busy} autoComplete="off" autoCorrect={false} autoCapitalize="none" maxLength={2048}
+        onChangeText={value => { setTokenInput(value); setTokenError(''); }} />
       {!verify && <>
         <Field styles={styles} colors={colors} label="New password" password autoComplete="new-password"
           value={password} editable={!busy} autoCapitalize="none" maxLength={72}
-          onChangeText={value => { setPassword(value); setLinkError(''); }} />
+          onChangeText={value => { setPassword(value); setTokenError(''); }} />
         <Field styles={styles} colors={colors} label="Confirm password" password autoComplete="new-password"
           value={confirmation} editable={!busy} autoCapitalize="none" maxLength={72}
-          onChangeText={value => { setConfirmation(value); setLinkError(''); }} />
+          onChangeText={value => { setConfirmation(value); setTokenError(''); }} />
       </>}
-      {!!linkError && <Text accessibilityRole="alert" style={styles.error}>{linkError}</Text>}
-      <Button styles={styles} disabled={Boolean(busy) || !hasApi || !link.trim() || (!verify && (!password || !confirmation))}
-        onPress={submitLink} title={busy === 'submitting' ? (verify ? 'Verifying…' : 'Resetting…') : (verify ? 'Verify email' : 'Reset password')} />
+      {!!tokenError && <Text accessibilityRole="alert" style={styles.error}>{tokenError}</Text>}
+      <Button styles={styles} disabled={Boolean(busy) || !hasApi || !tokenInput.trim() || (!verify && (!password || !confirmation))}
+        onPress={submitToken} title={busy === 'submitting' ? (verify ? 'Verifying…' : 'Resetting…') : (verify ? 'Verify email' : 'Reset password')} />
       <Button styles={styles} secondary disabled={Boolean(busy)} onPress={() => changeMode('login')} title="← Back to login" />
     </View>
   );

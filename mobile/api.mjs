@@ -78,8 +78,10 @@ export async function registerAccount(body) {
 }
 
 export function requestAccountEmail(mode, email) {
-  const path = mode === 'verify' ? 'resend-verification' : 'forgot-password';
-  return request(`/api/auth/${path}`, { body: { email } });
+  if (mode === 'verify') {
+    return request('/api/auth/resend-verification', { body: { email } });
+  }
+  return request('/api/auth/forgot-password', { body: { email, client: 'mobile' } });
 }
 
 export function verifyAccountEmail(token) {

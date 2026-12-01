@@ -59,7 +59,7 @@ exports.resendVerification = async (req, res, next) => {
   }
 };
 
-// POST /api/auth/forgot-password   { email }
+// POST /api/auth/forgot-password   { email, client? }
 exports.forgotPassword = async (req, res, next) => {
   try {
     const email = cleanEmail(req.body?.email);
@@ -69,6 +69,7 @@ exports.forgotPassword = async (req, res, next) => {
       return res.status(503).json({ error: 'Password reset is temporarily unavailable.' });
     }
 
+    const format = req.body?.client === 'mobile' ? 'code' : 'link';
     let devResetToken;
     const user = await User.findOne({ email });
     if (user) {
@@ -77,13 +78,13 @@ exports.forgotPassword = async (req, res, next) => {
         { _id: user._id },
         { $set: { resetTokenHash: hash, resetExpires: new Date(Date.now() + TTL.reset) } }
       );
-      sendInBackground(sendPasswordResetEmail(user, token));
+      sendInBackground(sendPasswordResetEmail(user, token, format));
       devResetToken = token;
     }
 
     res.status(200).json({
       delivery,
-      message: 'If an account uses that email, a reset link has been sent.',
+      message: `If an account uses that email, a reset ${format} has been sent.`,
       // DEV ONLY, for Bruno. NEVER set EXPOSE_EMAIL_TOKENS on the droplet.
       ...(process.env.EXPOSE_EMAIL_TOKENS === 'true' && devResetToken && { devResetToken })
     });
@@ -111,7 +112,7 @@ exports.resetPassword = async (req, res, next) => {
       resetExpires: { $gt: new Date() }
     }).select('+resetTokenHash +resetExpires');
     if (!user) {
-      return res.status(400).json({ error: 'This reset link is invalid or has expired' });
+      return res.status(400).json({ error: 'This password reset request is invalid or has expired.' });
     }
 
     // MUST use save(), not updateOne(): save() runs the bcrypt pre-save hook in User.js

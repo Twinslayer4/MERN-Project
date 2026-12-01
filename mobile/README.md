@@ -23,9 +23,9 @@ If the phone can reach Metro but cannot reach port 5000, set `EXPO_PUBLIC_API_UR
 
 On the sign-in screen, tap **Need to verify your email?** and request a link for your account. Paste the link or its token in **Verification link or token**, then tap **Verify email** and sign in. The app completes verification using the API.
 
-Tap **Forgot password?**, request a reset link, then paste it into **Reset link or token** and enter your new password twice. You can also open either email link in the web app and sign in on mobile afterward.
+Tap **Forgot password?** and then **Email reset code**. Copy the one-time code from the email, paste it into **Reset code or link**, and enter your new password twice. The same field accepts a reset link from an earlier email.
 
-With local Docker and no mail sender configured, the API prints links to its logs. From the repository root, run `docker compose logs --tail 100 api` and copy the newest link for your account. To deliver links to an actual inbox, configure `BREVO_API_KEY` and `EMAIL_FROM` on the backend and set `FRONTEND_URL` to the web client’s address.
+With local Docker and no mail sender configured, the API prints recovery emails to its logs. From the repository root, run `docker compose logs --tail 100 api` and copy the newest code or link for your account. To deliver emails to an inbox, configure `BREVO_API_KEY` and `EMAIL_FROM` on the backend. Set `FRONTEND_URL` to the web client’s address for verification and web reset links.
 
 ## Shared workflows
 
