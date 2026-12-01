@@ -105,11 +105,15 @@ export function ApplicationEditor({ styles, colors, dark, session, id, preview, 
   const [error, setError] = useState('');
   const [postingNotice, setPostingNotice] = useState('');
   const [postingError, setPostingError] = useState('');
+  const [descriptionError, setDescriptionError] = useState('');
   const [insights, setInsights] = useState(null);
   const [insightsError, setInsightsError] = useState('');
   const [interview, setInterview] = useState(null);
   const [notice, setNotice] = useState('');
   const pending = useRef(false);
+  const descriptionInput = useRef(null);
+  const jobDescription = form.jobDescription.trim();
+  const descriptionStatus = !jobDescription ? 'missing' : jobDescription === savedForm.jobDescription ? 'saved' : 'unsaved';
   const postingUrl = getHttpUrl(form.jobUrl);
   const companySource = getHttpUrl(insights?.source);
 
@@ -138,6 +142,7 @@ export function ApplicationEditor({ styles, colors, dark, session, id, preview, 
       setInsights(null);
       setInsightsError('');
     }
+    if (key === 'jobDescription') setDescriptionError('');
     if (key === 'jobUrl') {
       setPostingNotice('');
       setPostingError('');
@@ -182,9 +187,19 @@ export function ApplicationEditor({ styles, colors, dark, session, id, preview, 
         const next = applicationForm(saved);
         setForm(next);
         setSavedForm(next);
+        setDescriptionError('');
         setNotice('Application updated.');
       }
     });
+  }
+
+  function saveJobDescription() {
+    return run('saving-description', async () => {
+      const saved = await applications.save({ jobDescription }, id);
+      const saveDescription = current => ({ ...current, jobDescription: saved.jobDescription });
+      setForm(saveDescription);
+      setSavedForm(saveDescription);
+    }, setDescriptionError);
   }
 
   function confirmRemove() {
@@ -207,6 +222,7 @@ export function ApplicationEditor({ styles, colors, dark, session, id, preview, 
       }).filter(([, value]) => typeof value === 'string' && value.trim()));
       if (!Object.keys(imported).length) throw new Error('No details were found. Enter the posting information manually.');
       setForm(current => ({ ...current, ...imported }));
+      if (imported.jobDescription) setDescriptionError('');
       setInsights(null);
       setInsightsError('');
       setPostingNotice(imported.jobDescription ? 'Job details imported. Review them before saving.'
@@ -244,6 +260,7 @@ export function ApplicationEditor({ styles, colors, dark, session, id, preview, 
           {!!postingError && <Text accessibilityRole="alert" style={styles.error}>{postingError}</Text>}
           {!!postingNotice && <Text accessibilityLiveRegion="polite" style={styles.link}>{postingNotice}</Text>}
           {fields.map(([key, label, maxLength]) => <Field key={key} styles={styles} colors={colors} label={label}
+            ref={key === 'jobDescription' ? descriptionInput : undefined}
             value={form[key]} maxLength={maxLength} multiline={maxLength >= 2000} editable={!busy}
             onChangeText={value => update(key, value)} inputStyle={maxLength >= 2000 && styles.multilineInput} />)}
           <Text style={styles.label}>Status</Text>
@@ -255,7 +272,9 @@ export function ApplicationEditor({ styles, colors, dark, session, id, preview, 
             disabled={Boolean(busy)} onPress={submit} />
         </View>
         {Boolean(id && token) && <Recommendations styles={styles} colors={colors} userId={session.user._id} token={token}
-          applicationId={id} descriptionSaved={Boolean(savedForm.jobDescription) && form.jobDescription.trim() === savedForm.jobDescription}
+          applicationId={id} descriptionStatus={descriptionStatus} descriptionError={descriptionError}
+          applicationBusy={Boolean(busy)} savingDescription={busy === 'saving-description'}
+          onEditDescription={() => descriptionInput.current?.focus()} onSaveDescription={saveJobDescription}
           onOpenResumes={onOpenResumes} />}
         {Boolean(id && token) && <View style={styles.card}>
           <Text accessibilityRole="header" style={styles.sectionTitle}>Company insights</Text>

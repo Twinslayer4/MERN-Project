@@ -3,11 +3,13 @@ import { ActivityIndicator, Text, View } from 'react-native';
 import { generateRecommendations, getRecommendations, listResumes } from './api.mjs';
 import { Button, Choices } from './FormControls';
 
-export function Recommendations({ styles, colors, userId, token, applicationId, descriptionSaved, onOpenResumes }) {
+export function Recommendations({
+  styles, colors, userId, token, applicationId, descriptionStatus, descriptionError,
+  applicationBusy, savingDescription, onEditDescription, onSaveDescription, onOpenResumes,
+}) {
   const [resumes, setResumes] = useState(null);
-  const [resumeId, setResumeId] = useState('');
+  const [{ resumeId, loading }, setResumeSelection] = useState({ resumeId: '', loading: false });
   const [result, setResult] = useState(null);
-  const [loading, setLoading] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [resumeError, setResumeError] = useState('');
   const [error, setError] = useState('');
@@ -16,8 +18,13 @@ export function Recommendations({ styles, colors, userId, token, applicationId, 
 
   useEffect(() => {
     let current = true;
-    listResumes(userId, token).then(items => { if (current) setResumes(items); })
-      .catch(err => { if (current) setResumeError(err.message); });
+    listResumes(userId, token).then(items => {
+      if (!current) return;
+      setResumes(items);
+      if (items.length === 1) {
+        setResumeSelection(current => current.resumeId ? current : { resumeId: items[0]._id, loading: true });
+      }
+    }).catch(err => { if (current) setResumeError(err.message); });
     return () => { current = false; };
   }, [userId, token, attempt]);
 
@@ -26,12 +33,14 @@ export function Recommendations({ styles, colors, userId, token, applicationId, 
     let current = true;
     getRecommendations(token, resumeId, applicationId).then(data => { if (current) setResult(data); })
       .catch(err => { if (current) setError(err.message); })
-      .finally(() => { if (current) setLoading(false); });
+      .finally(() => {
+        if (current) setResumeSelection(selection => ({ ...selection, loading: false }));
+      });
     return () => { current = false; };
   }, [token, applicationId, resumeId]);
 
   async function generate() {
-    if (pending.current || loading || !resumeId || !descriptionSaved) return;
+    if (pending.current || applicationBusy || loading || !resumeId || descriptionStatus !== 'saved') return;
     pending.current = true;
     setGenerating(true);
     setError('');
@@ -44,7 +53,16 @@ export function Recommendations({ styles, colors, userId, token, applicationId, 
   return <View style={styles.card}>
     <Text accessibilityRole="header" style={styles.sectionTitle}>Tailored resume feedback</Text>
     <Text style={styles.bodyText}>Compare a saved resume with this application’s job description.</Text>
-    {!descriptionSaved && <Text style={styles.bodyText}>Save a job description to generate feedback.</Text>}
+    {descriptionStatus === 'missing' && <>
+      <Text style={styles.bodyText}>Add the job description from the posting to generate feedback.</Text>
+      <Button styles={styles} secondary title="Add job description" disabled={applicationBusy} onPress={onEditDescription} />
+    </>}
+    {descriptionStatus === 'unsaved' && <>
+      <Text style={styles.bodyText}>Save your job description to generate feedback.</Text>
+      <Button styles={styles} secondary title={savingDescription ? 'Saving job description…' : 'Save job description'}
+        disabled={applicationBusy} onPress={onSaveDescription} />
+    </>}
+    {!!descriptionError && <Text accessibilityRole="alert" style={styles.error}>{descriptionError}</Text>}
     {!!resumeError && <Text accessibilityRole="alert" style={styles.error}>{resumeError}</Text>}
     {resumes === null && !resumeError && <ActivityIndicator accessibilityLabel="Loading resumes" color={colors.accent} />}
     {resumes === null && !!resumeError && <Button styles={styles} secondary title="Retry loading resumes" onPress={() => {
@@ -61,12 +79,12 @@ export function Recommendations({ styles, colors, userId, token, applicationId, 
           if (value === resumeId || pending.current) return;
           setResult(null);
           setError('');
-          setLoading(true);
-          setResumeId(value);
+          setResumeSelection({ resumeId: value, loading: true });
         }} disabled={generating} />
+      {!resumeId && <Text style={styles.bodyText}>Choose a PDF above to enable feedback.</Text>}
       <Text style={styles.bodyText}>Generating feedback sends the extracted resume text and saved job description to Google Gemini. Review its suggestions before using them.</Text>
       <Button styles={styles} secondary title={generating ? 'Generating feedback…' : result ? 'Regenerate feedback' : 'Generate feedback'}
-        disabled={!resumeId || !descriptionSaved || loading || generating} onPress={generate} />
+        disabled={!resumeId || descriptionStatus !== 'saved' || applicationBusy || loading || generating} onPress={generate} />
     </>}
     {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
     {loading && <ActivityIndicator accessibilityLabel="Loading saved feedback" color={colors.accent} />}
