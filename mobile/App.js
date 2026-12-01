@@ -262,11 +262,13 @@ function AppHeader({ styles, dark, onToggleTheme, workspace, onAccount }) {
 
 function WorkspacePanel({ styles, active, children, contentStyle, refreshControl }) {
   return (
-    <ScrollView style={active ? styles.workspacePanel : styles.hidden} accessibilityElementsHidden={!active}
-      importantForAccessibility={active ? 'auto' : 'no-hide-descendants'} keyboardShouldPersistTaps="handled"
-      contentContainerStyle={[styles.content, contentStyle]} refreshControl={refreshControl}>
-      {children}
-    </ScrollView>
+    <View style={active ? styles.workspacePanel : styles.hidden} accessibilityElementsHidden={!active}
+      importantForAccessibility={active ? 'auto' : 'no-hide-descendants'}>
+      <ScrollView style={styles.workspacePanel} keyboardShouldPersistTaps="handled"
+        contentContainerStyle={[styles.content, contentStyle]} refreshControl={refreshControl}>
+        {children}
+      </ScrollView>
+    </View>
   );
 }
 
