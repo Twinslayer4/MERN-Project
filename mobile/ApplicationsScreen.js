@@ -111,6 +111,8 @@ export function ApplicationEditor({ styles, colors, dark, session, id, preview, 
   const [interview, setInterview] = useState(null);
   const [notice, setNotice] = useState('');
   const pending = useRef(false);
+  const editorScroll = useRef(null);
+  const descriptionSection = useRef(null);
   const descriptionInput = useRef(null);
   const jobDescription = form.jobDescription.trim();
   const descriptionStatus = !jobDescription ? 'missing' : jobDescription === savedForm.jobDescription ? 'saved' : 'unsaved';
@@ -193,6 +195,22 @@ export function ApplicationEditor({ styles, colors, dark, session, id, preview, 
     });
   }
 
+  function editJobDescription() {
+    const scroll = editorScroll.current;
+    const section = descriptionSection.current;
+    const input = descriptionInput.current;
+    const content = scroll?.getInnerViewRef();
+    if (!content || !section || !input) return;
+
+    section.measureLayout(content, (_left, top) => {
+      if (descriptionSection.current !== section) return;
+      scroll.scrollTo({ y: Math.max(0, top - 16), animated: false });
+      requestAnimationFrame(() => {
+        if (descriptionInput.current === input) input.focus();
+      });
+    });
+  }
+
   function saveJobDescription() {
     return run('saving-description', async () => {
       const saved = await applications.save({ jobDescription }, id);
@@ -239,7 +257,7 @@ export function ApplicationEditor({ styles, colors, dark, session, id, preview, 
     setInterview({ company, role, startsAt: startsAt.toISOString(), applicationId: id });
   }
 
-  return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+  return <ScrollView ref={editorScroll} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
     <View style={styles.workspacePage}>
       <Button styles={styles} secondary disabled={Boolean(busy)} title="← Back to applications" onPress={onClose} />
       <WorkspaceHeading styles={styles} title={id ? 'Application details' : 'Add application'} />
@@ -259,10 +277,16 @@ export function ApplicationEditor({ styles, colors, dark, session, id, preview, 
             disabled={Boolean(busy)} onPress={() => Linking.openURL(postingUrl).catch(() => setPostingError('Could not open the job posting.'))} />}
           {!!postingError && <Text accessibilityRole="alert" style={styles.error}>{postingError}</Text>}
           {!!postingNotice && <Text accessibilityLiveRegion="polite" style={styles.link}>{postingNotice}</Text>}
-          {fields.map(([key, label, maxLength]) => <Field key={key} styles={styles} colors={colors} label={label}
-            ref={key === 'jobDescription' ? descriptionInput : undefined}
-            value={form[key]} maxLength={maxLength} multiline={maxLength >= 2000} editable={!busy}
-            onChangeText={value => update(key, value)} inputStyle={maxLength >= 2000 && styles.multilineInput} />)}
+          {fields.map(([key, label, maxLength]) => {
+            const isJobDescription = key === 'jobDescription';
+            const field = <Field key={key} styles={styles} colors={colors} label={label}
+              ref={isJobDescription ? descriptionInput : undefined}
+              value={form[key]} maxLength={maxLength} multiline={maxLength >= 2000} editable={!busy}
+              onChangeText={value => update(key, value)} inputStyle={maxLength >= 2000 && styles.multilineInput} />;
+            return isJobDescription
+              ? <View key={key} ref={descriptionSection} collapsable={false}>{field}</View>
+              : field;
+          })}
           <Text style={styles.label}>Status</Text>
           <Choices styles={styles} label="Status" options={APPLICATION_STATUSES} value={form.status}
             onChange={value => update('status', value)} disabled={Boolean(busy)} />
@@ -274,7 +298,7 @@ export function ApplicationEditor({ styles, colors, dark, session, id, preview, 
         {Boolean(id && token) && <Recommendations styles={styles} colors={colors} userId={session.user._id} token={token}
           applicationId={id} descriptionStatus={descriptionStatus} descriptionError={descriptionError}
           applicationBusy={Boolean(busy)} savingDescription={busy === 'saving-description'}
-          onEditDescription={() => descriptionInput.current?.focus()} onSaveDescription={saveJobDescription}
+          onEditDescription={editJobDescription} onSaveDescription={saveJobDescription}
           onOpenResumes={onOpenResumes} />}
         {Boolean(id && token) && <View style={styles.card}>
           <Text accessibilityRole="header" style={styles.sectionTitle}>Company insights</Text>
