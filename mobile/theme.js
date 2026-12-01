@@ -1,17 +1,28 @@
 import { StyleSheet } from 'react-native';
 
+const authGreen = '#294736';
+
 export const palette = {
   light: {
     background: '#f5f4ef', panel: '#faf9f5', field: '#ffffff', ink: '#17251f',
     muted: '#53635b', accent: '#3c654d', button: '#17251f', onButton: '#ffffff',
     line: '#dcded7', tint: '#e6e7df', ornament: '#879782', error: '#9c3b3c',
-    interview: '#fff2c6', onInterview: '#6a4d00',
+    danger: '#963e3e', dangerLine: '#d9b6b6', interview: '#fff2c6', onInterview: '#6a4d00',
+    auth: {
+      panel: '#fbfcf8', line: '#dce0d6', ink: '#243b30', muted: '#5e6c60', accent: '#526e4b',
+      link: authGreen, notice: '#eaf1e2', noticeLine: '#cfddc4',
+      error: '#fff0ef', errorLine: '#e7c5c2', errorText: '#842f2f',
+    },
   },
   dark: {
     background: '#161d19', panel: '#202a24', field: '#1a231e', ink: '#f3f4ee',
     muted: '#bac4bc', accent: '#c5d78a', button: '#d7f36b', onButton: '#17251f',
     line: '#3c4c42', tint: '#293a30', ornament: '#819174', error: '#f3a8a4',
-    interview: '#51442a', onInterview: '#ffe6a0',
+    danger: '#f3a8a4', dangerLine: '#a97170', interview: '#51442a', onInterview: '#ffe6a0',
+    auth: {
+      link: '#b5d0bc', notice: '#23392d', noticeLine: '#486a54',
+      error: '#3b2728', errorLine: '#725151',
+    },
   },
 };
 
@@ -27,6 +38,7 @@ export function makeStyles(c, fonts) {
   const body = fonts ? 'DMSans_400Regular' : undefined;
   const semibold = fonts ? 'DMSans_600SemiBold' : undefined;
   const serif = fonts ? 'DMSerifDisplay_400Regular' : 'serif';
+  const auth = c.auth;
   return StyleSheet.create({
     safe: { flex: 1, backgroundColor: c.background },
     keyboard: { flex: 1 },
@@ -72,7 +84,19 @@ export function makeStyles(c, fonts) {
     italic: { color: c.accent, fontFamily: fonts ? 'DMSerifDisplay_400Regular_Italic' : 'serif', fontStyle: fonts ? 'normal' : 'italic' },
     description: { color: c.muted, fontFamily: body, fontSize: 15, lineHeight: 23, marginTop: 12 },
     card: { padding: 20, backgroundColor: c.panel, borderWidth: 1, borderColor: c.line, borderRadius: 14, gap: 16 },
-    formTitle: { color: c.ink, fontFamily: serif, fontSize: 28, lineHeight: 34 },
+    authCard: { width: '100%', maxWidth: 440, alignSelf: 'center', backgroundColor: auth.panel ?? c.panel, borderColor: auth.line ?? c.line },
+    authEyebrow: { color: auth.accent ?? c.accent, fontFamily: semibold, fontSize: 11, letterSpacing: 1.3, textTransform: 'uppercase' },
+    authTitle: { color: auth.ink ?? c.ink, fontWeight: '500', fontSize: 36, lineHeight: 40, letterSpacing: -1.1 },
+    authDescription: { color: auth.muted ?? c.muted, fontFamily: body, fontSize: 15, lineHeight: 24 },
+    authFieldLabel: { color: auth.muted ?? c.muted, fontSize: 11, letterSpacing: 0.65, textTransform: 'uppercase' },
+    authInput: { color: auth.ink ?? c.ink, minHeight: 48, borderRadius: 6, borderColor: auth.line ?? c.line },
+    authInputFocused: { borderColor: auth.accent ?? c.accent },
+    authFieldHint: { color: auth.muted ?? c.muted, fontFamily: body, fontSize: 13 },
+    authFeedback: { paddingVertical: 12, paddingHorizontal: 14, borderWidth: 1, borderRadius: 8 },
+    authNotice: { backgroundColor: auth.notice, borderColor: auth.noticeLine },
+    authNoticeText: { color: auth.link },
+    authError: { backgroundColor: auth.error, borderColor: auth.errorLine },
+    authErrorText: { color: auth.errorText ?? c.error },
     label: { color: c.ink, fontFamily: semibold, fontSize: 13, marginBottom: 7 },
     input: { color: c.ink, backgroundColor: c.field, borderWidth: 1, borderColor: c.line, borderRadius: 9, minHeight: 50, paddingHorizontal: 12, paddingVertical: 10, fontFamily: body, fontSize: 16 },
     focused: { borderColor: c.accent },
@@ -87,8 +111,16 @@ export function makeStyles(c, fonts) {
     buttonLabel: { color: c.onButton, fontFamily: semibold, fontSize: 16, textAlign: 'center' },
     outline: { backgroundColor: c.panel, borderWidth: 1, borderColor: c.line },
     outlineLabel: { color: c.accent },
+    dangerOutline: { borderColor: c.dangerLine },
+    dangerLabel: { color: c.danger },
+    authSubmit: { backgroundColor: authGreen, minHeight: 50, borderRadius: 6, marginTop: 4 },
+    authSubmitLabel: { color: '#ffffff', fontSize: 13 },
+    authSubmitDisabled: { opacity: 0.6 },
+    authLink: { alignItems: 'center', justifyContent: 'center', minHeight: 44 },
+    authForgotLink: { alignSelf: 'flex-end' },
+    authLinkText: { color: auth.muted ?? c.muted, fontFamily: body, fontSize: 13, textAlign: 'center' },
+    authLinkLabel: { color: auth.link, fontFamily: semibold },
     busy: { opacity: 0.55 },
-    switch: { alignItems: 'center', minHeight: 44, justifyContent: 'center' },
     bodyText: { color: c.muted, fontFamily: body, fontSize: 14, lineHeight: 20 },
     error: { color: c.error, fontFamily: body, fontSize: 14, lineHeight: 20 },
     preview: { marginTop: 14 },
@@ -158,6 +190,8 @@ export function makeStyles(c, fonts) {
     avatar: { width: 54, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center', backgroundColor: c.tint },
     initials: { color: c.accent, fontFamily: semibold, fontSize: 23 },
     detail: { borderTopWidth: 1, borderColor: c.line, paddingTop: 12 },
+    adminAccount: { gap: 8 },
+    adminActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     value: { color: c.ink, fontFamily: body, fontSize: 16 },
     loading: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 12 },
   });
