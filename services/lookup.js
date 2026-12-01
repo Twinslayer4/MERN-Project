@@ -41,22 +41,63 @@ async function safeFetch(raw) {
       url = await assertPublicUrl(new URL(next, url).href);
       continue;
     }
+    if (res.status === 401 || res.status === 403) {
+      throw new Error('This site restricts automatic imports. Open the posting and enter its details manually.');
+    }
+    if (res.status === 404 || res.status === 410) {
+      throw new Error('This posting is unavailable. Check the link or enter the job details manually.');
+    }
     if (!res.ok) throw new Error(`Site returned ${res.status}`);
-    return res.text();
+    return { url, body: await res.text() };
   }
   throw new Error('Too many redirects');
 }
 
+async function workableJob(url) {
+  if (url.hostname !== 'apply.workable.com') return null;
+  const match = url.pathname.match(/^\/([a-z\d_-]+)\/j\/([a-z\d]+)(?:\/apply)?\/?$/i);
+  if (!match) return null;
+  const [, account, shortcode] = match;
+
+  try {
+    const { body } = await safeFetch(`https://www.workable.com/api/accounts/${encodeURIComponent(account)}?details=true`);
+    const board = JSON.parse(body);
+    if (!Array.isArray(board?.jobs)) return null;
+    const job = board.jobs.find(item => typeof item?.shortcode === 'string'
+      && item.shortcode.toUpperCase() === shortcode.toUpperCase());
+    if (!job) return null;
+
+    return {
+      jobTitle: job.title || '',
+      company: board.name || account,
+      location: [job.city, job.state, job.country].filter(Boolean).join(', ') || (job.telecommuting ? 'Remote' : ''),
+      description: normalizeJobDescription(job.description).slice(0, 5000),
+    };
+  } catch {
+    return null;
+  }
+}
+
 async function importJob(rawUrl) {
-  const gh = await require('./greenhouse')(rawUrl); if (gh) return gh;
-  const html = await safeFetch(rawUrl);
-  const $ = cheerio.load(html);
+  const url = new URL(rawUrl);
+  if (['jobs.lever.co', 'jobs.eu.lever.co'].includes(url.hostname)) {
+    url.pathname = url.pathname.replace(/^(\/[^/]+\/[a-f\d-]{36})\/apply\/?$/i, '$1');
+  }
+
+  const greenhouse = await require('./greenhouse')(url);
+  if (greenhouse) return greenhouse;
+
+  const { url: resolvedUrl, body } = await safeFetch(url);
+  const workable = await workableJob(resolvedUrl);
+  if (workable) return workable;
+
+  const $ = cheerio.load(body);
   let job = null;
   $('script[type="application/ld+json"]').each((_, el) => {
     try {
       const data = JSON.parse($(el).contents().text());
       const items = Array.isArray(data) ? data : data['@graph'] || [data];
-      const found = items.find((x) => x['@type'] === 'JobPosting');
+      const found = items.find(item => [item?.['@type']].flat().includes('JobPosting'));
       if (found) job = found;
     } catch (e) {
       return;
