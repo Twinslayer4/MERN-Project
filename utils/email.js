@@ -47,7 +47,16 @@ exports.sendVerificationEmail = (user, token) => {
   });
 };
 
-exports.sendPasswordResetEmail = (user, token) => {
+exports.sendPasswordResetEmail = (user, token, format = 'link') => {
+  if (format === 'code') {
+    return sendEmail({
+      to: user.email,
+      subject: 'Your Nextstep password reset code',
+      text: `Hi ${user.firstName || 'there'},\n\nPaste this code into Forgot password in the Nextstep app to choose a new password:\n\n${token}\n\nThis code expires in 1 hour. If you didn't ask for this, ignore this email.`,
+      html: `<p>Hi ${escapeHtml(user.firstName) || 'there'},</p><p>Paste this code into <strong>Forgot password</strong> in the Nextstep app to choose a new password.</p><p><code style="word-break:break-all">${escapeHtml(token)}</code></p><p>This code expires in 1 hour. If you didn't ask for this, ignore this email.</p>`
+    });
+  }
+
   const link = `${frontendUrl()}/reset-password?token=${token}`;
   return sendEmail({
     to: user.email,

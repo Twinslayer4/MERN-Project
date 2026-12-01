@@ -6,6 +6,7 @@ import { InterviewRow } from './CalendarScreen';
 import { InterviewForm } from './InterviewForm';
 import { Recommendations } from './Recommendations';
 import { WorkspaceHeading } from './WorkspaceHeading';
+import { getHttpUrl } from './httpUrl.mjs';
 
 export const APPLICATION_STATUSES = [
   ['applied', 'Applied'], ['interviewing', 'Interviewing'], ['offer', 'Offer'], ['rejected', 'Rejected'],
@@ -47,9 +48,15 @@ export function ApplicationsScreen({ styles, colors, applications, onOpen, onAdd
     (filter === 'all' || application.status === filter) &&
     `${application.company} ${application.jobTitle} ${application.location ?? ''}`.toLowerCase().includes(query)
   )).sort((a, b) => {
-    if (sort === 'company') return a.company.localeCompare(b.company);
     const order = (b.dateApplied ?? '').localeCompare(a.dateApplied ?? '');
-    return sort === 'oldest' ? -order : order;
+    switch (sort) {
+      case 'oldest': return -order;
+      case 'company-asc': return a.company.localeCompare(b.company, undefined, { sensitivity: 'base' }) || order;
+      case 'company-desc': return b.company.localeCompare(a.company, undefined, { sensitivity: 'base' }) || order;
+      case 'status': return APPLICATION_STATUSES.findIndex(([id]) => id === a.status)
+        - APPLICATION_STATUSES.findIndex(([id]) => id === b.status) || order;
+      default: return order;
+    }
   });
 
   return <View style={styles.workspacePage}>
@@ -61,7 +68,8 @@ export function ApplicationsScreen({ styles, colors, applications, onOpen, onAdd
       <Choices styles={styles} label="Filter by status" options={[[ 'all', 'All statuses' ], ...APPLICATION_STATUSES]}
         value={filter} onChange={setFilter} />
       <Choices styles={styles} label="Sort applications" options={[
-        ['newest', 'Newest'], ['oldest', 'Oldest'], ['company', 'Company A–Z'],
+        ['newest', 'Newest'], ['oldest', 'Oldest'], ['company-asc', 'Company A–Z'],
+        ['company-desc', 'Company Z–A'], ['status', 'Status'],
       ]} value={sort} onChange={setSort} />
     </View>
     {!!error && <View style={styles.card}>
@@ -95,10 +103,21 @@ export function ApplicationEditor({ styles, colors, dark, session, id, preview, 
   const [retry, setRetry] = useState(0);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
+  const [postingNotice, setPostingNotice] = useState('');
+  const [postingError, setPostingError] = useState('');
+  const [descriptionError, setDescriptionError] = useState('');
   const [insights, setInsights] = useState(null);
+  const [insightsError, setInsightsError] = useState('');
   const [interview, setInterview] = useState(null);
   const [notice, setNotice] = useState('');
   const pending = useRef(false);
+  const editorScroll = useRef(null);
+  const descriptionSection = useRef(null);
+  const descriptionInput = useRef(null);
+  const jobDescription = form.jobDescription.trim();
+  const descriptionStatus = !jobDescription ? 'missing' : jobDescription === savedForm.jobDescription ? 'saved' : 'unsaved';
+  const postingUrl = getHttpUrl(form.jobUrl);
+  const companySource = getHttpUrl(insights?.source);
 
   useEffect(() => {
     if (!id || !token) return;
@@ -121,25 +140,36 @@ export function ApplicationEditor({ styles, colors, dark, session, id, preview, 
 
   function update(key, value) {
     setForm(current => ({ ...current, [key]: value }));
-    if (key === 'company') setInsights(null);
+    if (key === 'company') {
+      setInsights(null);
+      setInsightsError('');
+    }
+    if (key === 'jobDescription') setDescriptionError('');
+    if (key === 'jobUrl') {
+      setPostingNotice('');
+      setPostingError('');
+    }
     setError('');
     setNotice('');
   }
 
-  async function run(label, operation) {
+  async function run(label, operation, reportError = setError) {
     if (pending.current) return;
     pending.current = true;
     setBusy(label);
-    setError('');
+    reportError('');
     Keyboard.dismiss();
     try { await operation(); }
-    catch (err) { setError(err.message); }
+    catch (err) { reportError(err.message); }
     finally { pending.current = false; setBusy(''); }
   }
 
   function submit() {
     const { dateApplied, ...input } = Object.fromEntries(Object.entries(form).map(([key, value]) => [key, value.trim()]));
     if (!input.company || !input.jobTitle) return setError('Enter a company and job title.');
+    if (input.jobUrl && input.jobUrl !== savedForm.jobUrl && !postingUrl) {
+      return setError('Enter a valid HTTP or HTTPS job posting URL.');
+    }
     if (dateApplied || (id && savedForm.dateApplied)) {
       const date = new Date(dateApplied);
       if (!/^\d{4}-\d{2}-\d{2}$/.test(dateApplied) || !Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== dateApplied) {
@@ -159,9 +189,35 @@ export function ApplicationEditor({ styles, colors, dark, session, id, preview, 
         const next = applicationForm(saved);
         setForm(next);
         setSavedForm(next);
+        setDescriptionError('');
         setNotice('Application updated.');
       }
     });
+  }
+
+  function editJobDescription() {
+    const scroll = editorScroll.current;
+    const section = descriptionSection.current;
+    const input = descriptionInput.current;
+    const content = scroll?.getInnerViewRef();
+    if (!content || !section || !input) return;
+
+    section.measureLayout(content, (_left, top) => {
+      if (descriptionSection.current !== section) return;
+      scroll.scrollTo({ y: Math.max(0, top - 16), animated: false });
+      requestAnimationFrame(() => {
+        if (descriptionInput.current === input) input.focus();
+      });
+    });
+  }
+
+  function saveJobDescription() {
+    return run('saving-description', async () => {
+      const saved = await applications.save({ jobDescription }, id);
+      const saveDescription = current => ({ ...current, jobDescription: saved.jobDescription });
+      setForm(saveDescription);
+      setSavedForm(saveDescription);
+    }, setDescriptionError);
   }
 
   function confirmRemove() {
@@ -175,13 +231,21 @@ export function ApplicationEditor({ styles, colors, dark, session, id, preview, 
   }
 
   function loadPosting() {
+    setPostingNotice('');
+    if (!postingUrl) return setPostingError('Enter a valid HTTP or HTTPS job posting URL.');
     return run('importing', async () => {
-      const job = await importJob(form.jobUrl.trim(), token);
-      setForm(current => ({ ...current, company: job.company || current.company,
-        jobTitle: job.jobTitle || current.jobTitle, location: job.location || current.location,
-        jobDescription: job.description || current.jobDescription }));
+      const job = await importJob(postingUrl, token);
+      const imported = Object.fromEntries(Object.entries({
+        company: job.company, jobTitle: job.jobTitle, location: job.location, jobDescription: job.description,
+      }).filter(([, value]) => typeof value === 'string' && value.trim()));
+      if (!Object.keys(imported).length) throw new Error('No details were found. Enter the posting information manually.');
+      setForm(current => ({ ...current, ...imported }));
+      if (imported.jobDescription) setDescriptionError('');
       setInsights(null);
-    });
+      setInsightsError('');
+      setPostingNotice(imported.jobDescription ? 'Job details imported. Review them before saving.'
+        : 'Job details imported. Add the job description to use tailored resume feedback.');
+    }, setPostingError);
   }
 
   function scheduleInterview() {
@@ -193,7 +257,7 @@ export function ApplicationEditor({ styles, colors, dark, session, id, preview, 
     setInterview({ company, role, startsAt: startsAt.toISOString(), applicationId: id });
   }
 
-  return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+  return <ScrollView ref={editorScroll} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
     <View style={styles.workspacePage}>
       <Button styles={styles} secondary disabled={Boolean(busy)} title="← Back to applications" onPress={onClose} />
       <WorkspaceHeading styles={styles} title={id ? 'Application details' : 'Add application'} />
@@ -209,11 +273,20 @@ export function ApplicationEditor({ styles, colors, dark, session, id, preview, 
             editable={!busy} keyboardType="url" autoCapitalize="none" autoCorrect={false} onChangeText={value => update('jobUrl', value)} />
           {token && <Button styles={styles} secondary title={busy === 'importing' ? 'Importing…' : 'Import job details'}
             disabled={Boolean(busy) || !form.jobUrl.trim()} onPress={loadPosting} />}
-          {Boolean(id) && /^https?:\/\//i.test(form.jobUrl) && <Button styles={styles} secondary title="Open job posting ↗"
-            disabled={Boolean(busy)} onPress={() => Linking.openURL(form.jobUrl).catch(() => setError('Could not open the job posting.'))} />}
-          {fields.map(([key, label, maxLength]) => <Field key={key} styles={styles} colors={colors} label={label}
-            value={form[key]} maxLength={maxLength} multiline={maxLength >= 2000} editable={!busy}
-            onChangeText={value => update(key, value)} inputStyle={maxLength >= 2000 && styles.multilineInput} />)}
+          {!!postingUrl && <Button styles={styles} secondary title="Open job posting ↗"
+            disabled={Boolean(busy)} onPress={() => Linking.openURL(postingUrl).catch(() => setPostingError('Could not open the job posting.'))} />}
+          {!!postingError && <Text accessibilityRole="alert" style={styles.error}>{postingError}</Text>}
+          {!!postingNotice && <Text accessibilityLiveRegion="polite" style={styles.link}>{postingNotice}</Text>}
+          {fields.map(([key, label, maxLength]) => {
+            const isJobDescription = key === 'jobDescription';
+            const field = <Field key={key} styles={styles} colors={colors} label={label}
+              ref={isJobDescription ? descriptionInput : undefined}
+              value={form[key]} maxLength={maxLength} multiline={maxLength >= 2000} editable={!busy}
+              onChangeText={value => update(key, value)} inputStyle={maxLength >= 2000 && styles.multilineInput} />;
+            return isJobDescription
+              ? <View key={key} ref={descriptionSection} collapsable={false}>{field}</View>
+              : field;
+          })}
           <Text style={styles.label}>Status</Text>
           <Choices styles={styles} label="Status" options={APPLICATION_STATUSES} value={form.status}
             onChange={value => update('status', value)} disabled={Boolean(busy)} />
@@ -223,14 +296,22 @@ export function ApplicationEditor({ styles, colors, dark, session, id, preview, 
             disabled={Boolean(busy)} onPress={submit} />
         </View>
         {Boolean(id && token) && <Recommendations styles={styles} colors={colors} userId={session.user._id} token={token}
-          applicationId={id} descriptionSaved={Boolean(savedForm.jobDescription) && form.jobDescription.trim() === savedForm.jobDescription}
+          applicationId={id} descriptionStatus={descriptionStatus} descriptionError={descriptionError}
+          applicationBusy={Boolean(busy)} savingDescription={busy === 'saving-description'}
+          onEditDescription={editJobDescription} onSaveDescription={saveJobDescription}
           onOpenResumes={onOpenResumes} />}
         {Boolean(id && token) && <View style={styles.card}>
           <Text accessibilityRole="header" style={styles.sectionTitle}>Company insights</Text>
-          <Button styles={styles} secondary title={busy === 'lookup' ? 'Looking up…' : 'Look up company'}
+          <Button styles={styles} secondary title={busy === 'lookup' ? 'Looking up…' : insights ? 'Refresh company insights' : 'Look up company'}
             disabled={Boolean(busy) || !form.company.trim()}
-            onPress={() => run('lookup', async () => setInsights(await getCompanyInsights(form.company.trim(), token)))} />
-          {insights && <Text style={styles.bodyText}>{insights.description}</Text>}
+            onPress={() => run('lookup', async () => setInsights(await getCompanyInsights(form.company.trim(), token)), setInsightsError)} />
+          {!!insightsError && <Text accessibilityRole="alert" style={styles.error}>{insightsError}</Text>}
+          {insights && <>
+            <Text style={styles.overviewCompany}>{insights.name || form.company}</Text>
+            <Text style={styles.bodyText}>{insights.description}</Text>
+            {!!companySource && <Button styles={styles} secondary title="Read more on Wikipedia ↗"
+              onPress={() => Linking.openURL(companySource).catch(() => setInsightsError('Could not open the company source.'))} />}
+          </>}
         </View>}
         {Boolean(id) && <>
           <View style={styles.card}>

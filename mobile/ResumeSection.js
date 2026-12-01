@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, Text, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, Platform, Pressable, Text, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import { Directory, File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
@@ -19,7 +19,7 @@ function formatDetails({ size, uploadedAt }) {
   return `${sizeLabel} · ${date}`;
 }
 
-export function ResumeSection({ styles, colors, session, demo, disabled }) {
+export function ResumeSection({ active, styles, colors, session, demo, disabled }) {
   const userId = session?.user._id;
   const token = session?.token;
   const [resumes, setResumes] = useState(null);
@@ -28,28 +28,33 @@ export function ResumeSection({ styles, colors, session, demo, disabled }) {
   const [action, setAction] = useState(null);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const revision = useRef(0);
   const unavailable = disabled || demo || resumes === null || !!action;
   const uploadDisabled = unavailable || resumes?.length >= 5;
 
   useEffect(() => {
-    if (!userId || !token) return;
-    let active = true;
+    if (!active || !userId || !token) return;
+    let current = true;
+    const startedAt = revision.current;
+    setLoadError('');
     listResumes(userId, token).then(files => {
-      if (active) setResumes(files);
+      if (current && startedAt === revision.current) setResumes(files);
     }).catch(err => {
-      if (active) setLoadError(err.message);
+      if (current && startedAt === revision.current) setLoadError(err.message);
     });
-    return () => { active = false; };
-  }, [userId, token, attempt]);
+    return () => { current = false; };
+  }, [userId, token, attempt, active]);
 
   async function chooseResume() {
     if (uploadDisabled) return;
     setAction('choosing');
     setMessage('');
     setError('');
+    // Android grants access to the selected content URI. Expo Go's picker cache can be outside the app's scoped files.
+    const copyToCacheDirectory = Platform.OS !== 'android';
     let file;
     try {
-      const picked = await DocumentPicker.getDocumentAsync({ type: PDF_TYPE, copyToCacheDirectory: true });
+      const picked = await DocumentPicker.getDocumentAsync({ type: PDF_TYPE, copyToCacheDirectory });
       if (picked.canceled) return;
       const asset = picked.assets[0];
       file = new File(asset.uri);
@@ -68,6 +73,8 @@ export function ResumeSection({ styles, colors, session, demo, disabled }) {
 
       setAction('uploading');
       const resume = await uploadResume(userId, token, asset.name, file);
+      revision.current += 1;
+      setLoadError('');
       setResumes(current => current.some(item => item._id === resume._id) ? current : [resume, ...current]);
       setMessage('Resume saved to your account.');
     } catch (err) {
@@ -78,7 +85,7 @@ export function ResumeSection({ styles, colors, session, demo, disabled }) {
       }
     } finally {
       try {
-        if (file?.exists) file.delete();
+        if (copyToCacheDirectory && file?.exists) file.delete();
       } catch {
         // The picker uses the app cache, which the OS can clear.
       }
@@ -92,6 +99,8 @@ export function ResumeSection({ styles, colors, session, demo, disabled }) {
     setMessage('');
     try {
       await deleteResume(resume._id, token);
+      revision.current += 1;
+      setLoadError('');
       setResumes(current => current.filter(item => item._id !== resume._id));
       setMessage('Resume removed.');
     } catch (err) {

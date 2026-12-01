@@ -81,12 +81,11 @@ export function InterviewRow({ interview, styles, colors, showDate, onPress, dis
   ) : <View style={styles.calendarHomeEvent}>{details}</View>;
 }
 
-export function CalendarScreen({ calendar, styles, colors, dark, demo }) {
+export function CalendarScreen({ calendar, now, styles, colors, dark, demo }) {
   const { interviews, loading, error, refresh, save, remove } = calendar;
   const [selected, setSelected] = useState(() => new Date());
   const [draft, setDraft] = useState(null);
   const [notice, setNotice] = useState('');
-  const today = new Date();
   const selectedKey = dayKey(selected);
   const counts = new Map();
   const selectedInterviews = [];
@@ -95,8 +94,7 @@ export function CalendarScreen({ calendar, styles, colors, dark, demo }) {
     counts.set(key, (counts.get(key) ?? 0) + 1);
     if (key === selectedKey) selectedInterviews.push(interview);
   }
-  const next = upcomingInterviews(interviews ?? [], today)[0];
-  const nextDate = next && new Date(next.startsAt);
+  const upcoming = upcomingInterviews(interviews ?? [], now);
   const agendaTitle = selected.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
   const locked = loading || !!error;
 
@@ -121,7 +119,7 @@ export function CalendarScreen({ calendar, styles, colors, dark, demo }) {
         <Button styles={styles} title="+ Schedule interview" onPress={schedule} disabled={locked} />
         {!!notice && <Text accessibilityLiveRegion="polite" style={styles.link}>{notice}</Text>}
       </View>
-      <MonthGrid selected={selected} today={today} counts={counts} styles={styles} colors={colors} onSelect={setSelected} />
+      <MonthGrid selected={selected} today={now} counts={counts} styles={styles} colors={colors} onSelect={setSelected} />
       <View style={[styles.calendarInset, styles.calendarSection]}>
         <View style={styles.calendarAgendaHeading}>
           <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={styles.sectionTitle}>{agendaTitle}</Text>
@@ -149,15 +147,13 @@ export function CalendarScreen({ calendar, styles, colors, dark, demo }) {
         ) : (
           <View style={styles.card}><Text style={styles.bodyText}>No interviews scheduled for this day.</Text></View>
         )}
-        {nextDate && dayKey(nextDate) !== selectedKey && (
-          <Pressable accessibilityRole="button" onPress={() => setSelected(nextDate)}
-            style={({ pressed }) => [styles.calendarJump, pressed && styles.calendarControlPressed]}>
-            <Text style={[styles.column, styles.link]}>
-              Next interview · {nextDate.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
-            </Text>
-            <Feather name="arrow-right" size={17} color={colors.accent} accessible={false} />
-          </Pressable>
-        )}
+        <Text accessibilityRole="header" style={styles.sectionTitle}>Upcoming interviews</Text>
+        {loading && <Text style={styles.bodyText}>Loading upcoming interviews…</Text>}
+        {!loading && !error && !upcoming.length && <Text style={styles.bodyText}>No upcoming interviews.</Text>}
+        {!error && upcoming.map(interview => (
+          <InterviewRow key={interview._id} interview={interview} styles={styles} colors={colors} showDate disabled={locked}
+            onPress={() => { setSelected(new Date(interview.startsAt)); setNotice(''); setDraft(interview); }} />
+        ))}
       </View>
       {draft && <InterviewForm initial={draft} styles={styles} colors={colors} dark={dark} onClose={() => setDraft(null)}
         onSave={async (values, id) => {

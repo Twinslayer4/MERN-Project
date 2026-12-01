@@ -47,6 +47,9 @@ export function orderInterviews(interviews) {
   return [...interviews].sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
 }
 
-export function upcomingInterviews(interviews, now = new Date()) {
-  return interviews.filter(interview => Date.parse(interview.startsAt) >= now.getTime());
+export function upcomingInterviews(interviews, now, latest = Infinity) {
+  return interviews.filter(interview => {
+    const startsAt = Date.parse(interview.startsAt);
+    return startsAt >= now.getTime() && startsAt <= latest;
+  });
 }

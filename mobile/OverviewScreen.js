@@ -67,14 +67,14 @@ function NextSteps({ styles, applications, onOpen }) {
   );
 }
 
-export function OverviewScreen({ styles, colors, firstName, demo, calendar, applications: tracker, onOpenCalendar, onOpenApplications, onOpenApplication, onAdd }) {
+export function OverviewScreen({ styles, colors, firstName, demo, calendar, now, applications: tracker, onOpenCalendar, onOpenApplications, onOpenApplication, onAdd }) {
   const { items: applications, loading, error: loadError, refresh } = tracker;
   const name = typeof firstName === 'string' ? firstName.trim() : '';
   const interviewing = applications?.filter(({ status }) => status === 'interviewing').length;
   const offers = applications?.filter(({ status }) => status === 'offer').length;
   const applied = applications?.filter(({ status }) => status === 'applied').length;
   const activeApplications = applications?.filter(({ status }) => status !== 'rejected');
-  const upcoming = upcomingInterviews(calendar.interviews ?? []).slice(0, 3);
+  const upcoming = upcomingInterviews(calendar.interviews ?? [], now).slice(0, 3);
 
   return (
     <View style={styles.workspacePage}>

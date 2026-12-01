@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator, BackHandler, Keyboard, KeyboardAvoidingView, Platform, Pressable,
+  ActivityIndicator, AppState, BackHandler, Keyboard, KeyboardAvoidingView, Platform, Pressable,
   RefreshControl, ScrollView, Text, View, useColorScheme, useWindowDimensions,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -10,7 +10,7 @@ import { useFonts } from 'expo-font';
 import Feather from '@expo/vector-icons/Feather';
 import { DMSans_400Regular, DMSans_600SemiBold } from '@expo-google-fonts/dm-sans';
 import { DMSerifDisplay_400Regular, DMSerifDisplay_400Regular_Italic } from '@expo-google-fonts/dm-serif-display';
-import { getProfile, hasApi, onSessionInvalidated, registerAccount, requestAccountEmail, signIn, verifyAccountEmail } from './api.mjs';
+import { getProfile, hasApi, onSessionInvalidated, registerAccount, requestAccountEmail, resetAccountPassword, signIn, verifyAccountEmail } from './api.mjs';
 import { Button, Field } from './FormControls';
 import { AdminScreen } from './AdminScreen';
 import { AlertsScreen } from './AlertsScreen';
@@ -22,7 +22,7 @@ import { WorkspaceHeading } from './WorkspaceHeading';
 import { makeStyles, palette } from './theme';
 import { useInterviews } from './useInterviews';
 import { useApplications } from './useApplications';
-import { getVerificationToken } from './verification.mjs';
+import { getAccountToken } from './accountLinks.mjs';
 
 const SESSION_KEY = 'nextstep.mobile.session';
 const SAMPLE_USER = {
@@ -35,6 +35,7 @@ const WORKSPACE_TABS = [
   ['calendar', 'Calendar', 'calendar'],
   ['alerts', 'Alerts', 'bell'],
 ];
+const ADMIN_TAB = ['admin', 'Admin', 'shield'];
 
 const validEmail = value => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
 const verificationNotice = delivery => delivery === 'server-log'
@@ -44,13 +45,15 @@ const verificationNotice = delivery => delivery === 'server-log'
 function AccountEmailScreen({ mode, initialEmail, initialNotice, changeMode, colors, styles }) {
   const verify = mode === 'verify';
   const [email, setEmail] = useState(initialEmail);
-  const [verification, setVerification] = useState('');
+  const [tokenInput, setTokenInput] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmation, setConfirmation] = useState('');
   const [busy, setBusy] = useState('');
   const [requestError, setRequestError] = useState('');
-  const [verificationError, setVerificationError] = useState('');
+  const [tokenError, setTokenError] = useState('');
   const [notice, setNotice] = useState(initialNotice);
 
-  async function sendLink() {
+  async function sendEmail() {
     if (busy) return;
     if (!validEmail(email)) return setRequestError('Enter a valid email address.');
     Keyboard.dismiss();
@@ -60,7 +63,9 @@ function AccountEmailScreen({ mode, initialEmail, initialNotice, changeMode, col
     try {
       const result = await requestAccountEmail(mode, email.trim());
       setNotice(verify ? verificationNotice(result.delivery)
-        : 'If a reset link is needed for that account, check your inbox and spam folder.');
+        : result.delivery === 'server-log'
+          ? 'If that account exists, copy the reset code or link from the local API logs.'
+          : 'If that account exists, check your inbox and spam folder for reset instructions. Paste the code or link here.');
     } catch (err) {
       setRequestError([404, 405].includes(err.status) ? 'This account service is unavailable.' : err.message);
     } finally {
@@ -68,18 +73,24 @@ function AccountEmailScreen({ mode, initialEmail, initialNotice, changeMode, col
     }
   }
 
-  async function confirmEmail() {
+  async function submitToken() {
     if (busy) return;
-    const token = getVerificationToken(verification);
-    if (!token) return setVerificationError('Paste a Nextstep verification link or its token.');
+    const token = getAccountToken(tokenInput, verify ? 'verify-email' : 'reset-password');
+    if (!token) {
+      return setTokenError(verify ? 'Paste a Nextstep verification link or its token.'
+        : 'Paste the code or link from your Nextstep reset email.');
+    }
+    if (!verify && password.length < 8) return setTokenError('Use at least 8 characters for your new password.');
+    if (!verify && password !== confirmation) return setTokenError('Passwords do not match.');
     Keyboard.dismiss();
-    setBusy('verifying');
-    setVerificationError('');
+    setBusy('submitting');
+    setTokenError('');
     try {
-      await verifyAccountEmail(token);
-      changeMode('login', '', 'Email verified. You can now sign in.');
+      if (verify) await verifyAccountEmail(token);
+      else await resetAccountPassword(token, password);
+      changeMode('login', '', verify ? 'Email verified. You can now sign in.' : 'Password updated. Sign in with your new password.');
     } catch (err) {
-      setVerificationError(err.message);
+      setTokenError(err.message);
     } finally {
       setBusy('');
     }
@@ -91,22 +102,28 @@ function AccountEmailScreen({ mode, initialEmail, initialNotice, changeMode, col
       <Text accessibilityRole="header" style={styles.formTitle}>{verify ? 'Verify your email.' : 'Forgot password?'}</Text>
       <Text style={styles.bodyText}>{verify
         ? 'Request a link for your account, then paste it below to verify here.'
-        : 'Enter the email address associated with your account to request a password reset link.'}</Text>
+        : 'Request a reset code by email and paste it here to choose a new password.'}</Text>
       <Field styles={styles} colors={colors} label="Email address" value={email} editable={!busy}
         autoComplete="email" keyboardType="email-address" autoCapitalize="none" placeholder="you@example.com"
         onChangeText={value => { setEmail(value); setNotice(''); setRequestError(''); }} />
       {!!requestError && <Text accessibilityRole="alert" style={styles.error}>{requestError}</Text>}
-      <Button styles={styles} disabled={Boolean(busy) || !hasApi} onPress={sendLink}
-        title={busy === 'sending' ? 'Requesting link…' : verify ? 'Request verification link' : 'Send reset link'} />
+      <Button styles={styles} disabled={Boolean(busy) || !hasApi} onPress={sendEmail}
+        title={busy === 'sending' ? 'Sending email…' : verify ? 'Request verification link' : 'Email reset code'} />
       {!!notice && <Text accessibilityLiveRegion="polite" style={styles.bodyText}>{notice}</Text>}
-      {verify && <>
-        <Field styles={styles} colors={colors} label="Verification link or token" value={verification} editable={!busy}
-          autoComplete="off" autoCorrect={false} autoCapitalize="none" maxLength={2048}
-          onChangeText={value => { setVerification(value); setVerificationError(''); }} />
-        {!!verificationError && <Text accessibilityRole="alert" style={styles.error}>{verificationError}</Text>}
-        <Button styles={styles} disabled={Boolean(busy) || !hasApi || !verification.trim()} onPress={confirmEmail}
-          title={busy === 'verifying' ? 'Verifying…' : 'Verify email'} />
+      <Field styles={styles} colors={colors} label={verify ? 'Verification link or token' : 'Reset code or link'}
+        value={tokenInput} editable={!busy} autoComplete="off" autoCorrect={false} autoCapitalize="none" maxLength={2048}
+        onChangeText={value => { setTokenInput(value); setTokenError(''); }} />
+      {!verify && <>
+        <Field styles={styles} colors={colors} label="New password" password autoComplete="new-password"
+          value={password} editable={!busy} autoCapitalize="none" maxLength={72}
+          onChangeText={value => { setPassword(value); setTokenError(''); }} />
+        <Field styles={styles} colors={colors} label="Confirm password" password autoComplete="new-password"
+          value={confirmation} editable={!busy} autoCapitalize="none" maxLength={72}
+          onChangeText={value => { setConfirmation(value); setTokenError(''); }} />
       </>}
+      {!!tokenError && <Text accessibilityRole="alert" style={styles.error}>{tokenError}</Text>}
+      <Button styles={styles} disabled={Boolean(busy) || !hasApi || !tokenInput.trim() || (!verify && (!password || !confirmation))}
+        onPress={submitToken} title={busy === 'submitting' ? (verify ? 'Verifying…' : 'Resetting…') : (verify ? 'Verify email' : 'Reset password')} />
       <Button styles={styles} secondary disabled={Boolean(busy)} onPress={() => changeMode('login')} title="← Back to login" />
     </View>
   );
@@ -190,7 +207,7 @@ function AuthScreen({ mode, changeMode, colors, styles, onSession, onPreview, in
   );
 }
 
-function Profile({ styles, user, demo, notice, busy, onRefresh, onSignOut, onClose, onOpenAdmin }) {
+function Profile({ styles, user, demo, notice, busy, onRefresh, onSignOut, onClose }) {
   const displayName = [user.firstName, user.lastName].filter(Boolean).join(' ') || user.login || 'Nextstep member';
   const initials = displayName.split(/\s+/).slice(0, 2).map(part => part[0]?.toUpperCase()).join('');
   return (
@@ -213,7 +230,6 @@ function Profile({ styles, user, demo, notice, busy, onRefresh, onSignOut, onClo
       </View>
       {!!notice && <Text accessibilityLiveRegion="polite" style={styles.bodyText}>{notice}</Text>}
       {!demo && <Button secondary styles={styles} disabled={busy} title="Refresh profile" onPress={onRefresh} />}
-      {user.role === 'admin' && <Button secondary styles={styles} title="Admin" onPress={onOpenAdmin} />}
       <Button secondary styles={styles} disabled={busy} title={demo ? 'Back to sign in' : 'Log out'} onPress={onSignOut} />
     </View>
   );
@@ -249,49 +265,71 @@ function AppHeader({ styles, dark, onToggleTheme, workspace, onAccount }) {
 
 function WorkspacePanel({ styles, active, children, contentStyle, refreshControl }) {
   return (
-    <ScrollView style={active ? styles.workspacePanel : styles.hidden} accessibilityElementsHidden={!active}
-      importantForAccessibility={active ? 'auto' : 'no-hide-descendants'} keyboardShouldPersistTaps="handled"
-      contentContainerStyle={[styles.content, contentStyle]} refreshControl={refreshControl}>
-      {children}
-    </ScrollView>
+    <View style={active ? styles.workspacePanel : styles.hidden} accessibilityElementsHidden={!active}
+      importantForAccessibility={active ? 'auto' : 'no-hide-descendants'}>
+      <ScrollView style={styles.workspacePanel} keyboardShouldPersistTaps="handled"
+        contentContainerStyle={[styles.content, contentStyle]} refreshControl={refreshControl}>
+        {children}
+      </ScrollView>
+    </View>
   );
 }
 
 function Workspace({ styles, colors, session, demo, dark, onToggleTheme, ...profileProps }) {
   const [tab, setTab] = useState('overview');
-  const [accountPage, setAccountPage] = useState(null);
+  const [showProfile, setShowProfile] = useState(false);
   const [editor, setEditor] = useState(null);
+  const [now, setNow] = useState(() => new Date());
   const { width } = useWindowDimensions();
   const applications = useApplications(session, demo);
   const calendar = useInterviews(session, demo);
   const user = demo ? SAMPLE_USER : session.user;
-  const displayedTab = accountPage ?? tab;
+  const isAdmin = user.role === 'admin';
+  const tabs = isAdmin ? [...WORKSPACE_TABS, ADMIN_TAB] : WORKSPACE_TABS;
+  const workspaceTab = tab === 'admin' && !isAdmin ? 'overview' : tab;
+  const displayedTab = showProfile ? 'profile' : workspaceTab;
 
   useEffect(() => {
-    if (!accountPage && !editor) return;
+    const updateClock = () => setNow(new Date());
+    const timer = setInterval(updateClock, 30_000);
+    const listener = AppState.addEventListener('change', state => { if (state === 'active') updateClock(); });
+    return () => { clearInterval(timer); listener.remove(); };
+  }, []);
+
+  useEffect(() => {
+    if (!showProfile && !editor && workspaceTab !== 'admin') return;
     const listener = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (accountPage) setAccountPage(accountPage === 'admin' ? 'profile' : null);
-      else setEditor(null);
+      if (showProfile) setShowProfile(false);
+      else if (editor) setEditor(null);
+      else setTab('overview');
       return true;
     });
     return () => listener.remove();
-  }, [accountPage, editor]);
+  }, [showProfile, editor, workspaceTab]);
 
   const openEditor = (id = '') => {
     setTab('applications');
     setEditor({ id });
   };
 
+  function openTab(id) {
+    setShowProfile(false);
+    setEditor(null);
+    setTab(id);
+    if (['overview', 'alerts', 'calendar'].includes(id)) calendar.refresh();
+    if (['overview', 'applications'].includes(id)) applications.refresh();
+  }
+
   return (
     <>
       <SafeAreaView edges={['top']} style={styles.workspaceChrome}>
         <AppHeader styles={styles} dark={dark} onToggleTheme={onToggleTheme} workspace
-          onAccount={() => setAccountPage(value => value === 'profile' ? null : 'profile')} />
+          onAccount={() => setShowProfile(value => !value)} />
       </SafeAreaView>
       <WorkspacePanel styles={styles} active={displayedTab === 'overview'}>
         <OverviewScreen styles={styles} colors={colors} firstName={user.firstName} demo={demo}
-          applications={applications} calendar={calendar} onOpenCalendar={() => setTab('calendar')}
-          onOpenApplications={() => setTab('applications')} onOpenApplication={openEditor} onAdd={() => openEditor()} />
+          applications={applications} calendar={calendar} now={now} onOpenCalendar={() => openTab('calendar')}
+          onOpenApplications={() => openTab('applications')} onOpenApplication={openEditor} onAdd={() => openEditor()} />
       </WorkspacePanel>
       <WorkspacePanel styles={styles} active={displayedTab === 'applications' && !editor}
         refreshControl={demo ? undefined : <RefreshControl refreshing={applications.loading}
@@ -310,31 +348,32 @@ function Workspace({ styles, colors, session, demo, dark, onToggleTheme, ...prof
           <RefreshControl refreshing={calendar.loading && calendar.interviews !== null}
             onRefresh={calendar.refresh} tintColor={colors.accent} colors={[colors.accent]} />
         )}>
-        <CalendarScreen styles={styles} colors={colors} dark={dark} demo={demo} calendar={calendar} />
+        <CalendarScreen styles={styles} colors={colors} dark={dark} demo={demo} calendar={calendar} now={now} />
       </WorkspacePanel>
       <WorkspacePanel styles={styles} active={displayedTab === 'resumes'}>
-        <ResumeSection styles={styles} colors={colors} session={session} demo={demo} disabled={profileProps.busy} />
+        <ResumeSection active={displayedTab === 'resumes'} styles={styles} colors={colors}
+          session={session} demo={demo} disabled={profileProps.busy} />
       </WorkspacePanel>
       <WorkspacePanel styles={styles} active={displayedTab === 'alerts'}>
-        <AlertsScreen styles={styles} colors={colors} token={session?.token} active={displayedTab === 'alerts'} />
+        <AlertsScreen styles={styles} colors={colors} token={session?.token} active={displayedTab === 'alerts'}
+          calendar={calendar} now={now} onOpenCalendar={() => openTab('calendar')} onOpenApplications={() => openTab('applications')} />
       </WorkspacePanel>
       <WorkspacePanel styles={styles} active={displayedTab === 'profile'}>
-        <Profile {...profileProps} styles={styles} demo={demo} user={user} onClose={() => setAccountPage(null)}
-          onOpenAdmin={() => setAccountPage('admin')} />
+        <Profile {...profileProps} styles={styles} demo={demo} user={user} onClose={() => setShowProfile(false)} />
       </WorkspacePanel>
-      {displayedTab === 'admin' && user.role === 'admin' && (
+      {displayedTab === 'admin' && (
         <WorkspacePanel styles={styles} active>
-          <AdminScreen styles={styles} colors={colors} session={session} onClose={() => setAccountPage('profile')} />
+          <AdminScreen styles={styles} colors={colors} session={session} />
         </WorkspacePanel>
       )}
       <SafeAreaView edges={['bottom']} style={styles.workspaceNav}>
         <View accessibilityRole="tablist" accessibilityLabel="Workspace navigation"
           style={[styles.workspaceTabs, width <= 360 && styles.compactWorkspaceTabs]}>
-          {WORKSPACE_TABS.map(([id, label, icon]) => {
+          {tabs.map(([id, label, icon]) => {
             const selected = displayedTab === id;
             return (
               <Pressable key={id} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected }}
-                onPress={() => { setAccountPage(null); setEditor(null); setTab(id); }}
+                onPress={() => openTab(id)}
                 style={({ pressed }) => [styles.workspaceTab, pressed && styles.workspaceTabPressed]}>
                 <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
                   style={[styles.workspaceTabIconFrame, selected && styles.workspaceTabSelected]}>
@@ -366,7 +405,6 @@ function Nextstep() {
   const [accountEmail, setAccountEmail] = useState('');
   const [session, setSession] = useState(null);
   const [demo, setDemo] = useState(false);
-  const [created, setCreated] = useState(false);
   const [restoring, setRestoring] = useState(hasApi);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
@@ -438,7 +476,6 @@ function Nextstep() {
       await SecureStore.deleteItemAsync(SESSION_KEY);
       setSession(null);
       setMode('login');
-      setCreated(false);
       setNotice('');
     } catch {
       setNotice('Could not clear the saved session. Please try again.');
