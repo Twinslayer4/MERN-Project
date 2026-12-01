@@ -4,7 +4,7 @@ import { createJobAlert, deleteJobAlert, deleteMatchedJob, loadAlerts, markAlert
 import { upcomingInterviews } from './calendar.mjs';
 import { InterviewRow } from './CalendarScreen';
 import { Button, Choices, Field } from './FormControls';
-import { getPostingUrl } from './postingUrl.mjs';
+import { getHttpUrl } from './httpUrl.mjs';
 import { WorkspaceHeading } from './WorkspaceHeading';
 
 const frequencies = [['instant', 'Instant'], ['daily', 'Daily'], ['weekly', 'Weekly']];
@@ -163,7 +163,7 @@ export function AlertsScreen({ active, styles, colors, token, calendar, now, onO
         <Text accessibilityRole="header" style={styles.sectionTitle}>Matched jobs</Text>
         {!data.matchedJobs.length && <Text style={styles.bodyText}>No matched jobs yet.</Text>}
         {data.matchedJobs.map(job => {
-          const url = getPostingUrl(job.sourceUrl);
+          const url = getHttpUrl(job.sourceUrl);
           const details = [job.workArrangement, job.salaryRange].filter(value => value && value !== 'Not listed');
           return <View key={job._id} style={styles.detail}>
             <Text style={styles.overviewCompany}>{job.title}</Text>
