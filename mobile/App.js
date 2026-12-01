@@ -346,7 +346,8 @@ function Workspace({ styles, colors, session, demo, dark, onToggleTheme, ...prof
         <CalendarScreen styles={styles} colors={colors} dark={dark} demo={demo} calendar={calendar} now={now} />
       </WorkspacePanel>
       <WorkspacePanel styles={styles} active={displayedTab === 'resumes'}>
-        <ResumeSection styles={styles} colors={colors} session={session} demo={demo} disabled={profileProps.busy} />
+        <ResumeSection active={displayedTab === 'resumes'} styles={styles} colors={colors}
+          session={session} demo={demo} disabled={profileProps.busy} />
       </WorkspacePanel>
       <WorkspacePanel styles={styles} active={displayedTab === 'alerts'}>
         <AlertsScreen styles={styles} colors={colors} token={session?.token} active={displayedTab === 'alerts'}
