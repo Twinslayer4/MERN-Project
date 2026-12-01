@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 
-export function Button({ styles, title, onPress, secondary, disabled }) {
+export function Button({ styles, title, onPress, secondary, danger, disabled, accessibilityLabel, expanded }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityState={{ disabled: Boolean(disabled) }}
-      disabled={disabled} onPress={onPress}
-      style={({ pressed }) => [styles.button, secondary && styles.outline, (pressed || disabled) && styles.busy]}>
-      <Text style={[styles.buttonLabel, secondary && styles.outlineLabel]}>{title}</Text>
+    <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ disabled: Boolean(disabled), expanded }} disabled={disabled} onPress={onPress}
+      style={({ pressed }) => [styles.button, (secondary || danger) && styles.outline, danger && styles.dangerOutline, (pressed || disabled) && styles.busy]}>
+      <Text style={[styles.buttonLabel, secondary && styles.outlineLabel, danger && styles.dangerLabel]}>{title}</Text>
     </Pressable>
   );
 }

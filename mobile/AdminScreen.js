@@ -56,7 +56,8 @@ export function AdminScreen({ styles, colors, session }) {
     Alert.alert('Change role?', `Change ${username(user)} to ${role}?`, [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Change role', onPress: () => run(async () => {
-        setSelected(await setAdminUserRole(token, user._id, role));
+        const updatedUser = await setAdminUserRole(token, user._id, role);
+        setSelected(current => current?._id === user._id ? updatedUser : current);
         setAttempt(value => value + 1);
       }) },
     ]);
@@ -67,7 +68,7 @@ export function AdminScreen({ styles, colors, session }) {
       { text: 'Cancel', style: 'cancel' },
       { text: 'Delete account', style: 'destructive', onPress: () => run(async () => {
         await deleteAdminUser(token, user._id);
-        setSelected(null);
+        setSelected(current => current?._id === user._id ? null : current);
         setAttempt(value => value + 1);
       }) },
     ]);
@@ -86,27 +87,41 @@ export function AdminScreen({ styles, colors, session }) {
       <Button styles={styles} title="Search" disabled={disabled} onPress={searchUsers} />
     </View>
     {loading && <ActivityIndicator accessibilityLabel="Loading users" color={colors.accent} />}
-    {selected && <View style={styles.card}>
-      <Text accessibilityRole="header" style={styles.sectionTitle}>{username(selected)}</Text>
-      <Text style={styles.bodyText}>{selected.login} · {selected.role}</Text>
-      <Text style={styles.bodyText}>{selected.email || 'No email provided'}</Text>
-      <Text style={styles.bodyText}>Account ID · {selected._id}</Text>
-      {selected._id !== session.user._id && <>
-        <Button styles={styles} secondary title={selected.role === 'admin' ? 'Make user' : 'Make admin'}
-          disabled={disabled} onPress={() => confirmRole(selected)} />
-        <Button styles={styles} secondary title="Delete account" disabled={disabled} onPress={() => confirmDelete(selected)} />
-      </>}
-      <Button styles={styles} secondary title="Close user details" onPress={() => setSelected(null)} disabled={busy} />
-    </View>}
     {data && !loading && <View style={styles.card}>
       <Text accessibilityRole="header" style={styles.sectionTitle}>{data.total} {data.total === 1 ? 'user' : 'users'}</Text>
       {!data.users.length && <Text style={styles.bodyText}>No accounts match your search.</Text>}
-      {data.users.map(user => <View key={user._id} style={styles.detail}>
-        <Text style={styles.overviewCompany}>{username(user)}</Text>
-        <Text style={styles.bodyText}>{user.login} · {user.role}</Text>
-        <Button styles={styles} secondary title={`View ${username(user)}`} disabled={busy}
-          onPress={() => run(async () => setSelected(await getAdminUser(token, user._id)))} />
-      </View>)}
+      {data.users.map(user => {
+        const name = username(user);
+        const showDetails = selected?._id === user._id;
+        const viewAction = showDetails ? 'Hide' : 'View';
+        const roleAction = user.role === 'admin' ? 'Demote' : 'Promote';
+
+        return <View key={user._id} style={[styles.detail, styles.adminAccount]}>
+          <Text style={styles.overviewCompany}>{name}</Text>
+          <Text style={styles.bodyText}>{user.login} · {user.role}</Text>
+          <View style={styles.adminActions}>
+            <Button styles={styles} secondary title={viewAction} accessibilityLabel={`${viewAction} details for ${name}`}
+              expanded={showDetails} disabled={busy} onPress={() => {
+                if (showDetails) setSelected(null);
+                else run(async () => setSelected(await getAdminUser(token, user._id)));
+              }} />
+            {user._id !== session.user._id && <>
+              <Button styles={styles} secondary title={roleAction} accessibilityLabel={`${roleAction} ${name}`}
+                disabled={disabled} onPress={() => confirmRole(user)} />
+              <Button styles={styles} danger title="Delete" accessibilityLabel={`Delete account for ${name}`}
+                disabled={disabled} onPress={() => confirmDelete(user)} />
+            </>}
+          </View>
+          {showDetails && <View style={styles.card}>
+            <Text accessibilityRole="header" style={styles.sectionTitle}>Account details</Text>
+            <Text style={styles.overviewCompany}>{username(selected)}</Text>
+            <Text style={styles.bodyText}>{selected.login} · {selected.role}</Text>
+            <Text style={styles.bodyText}>{selected.email || 'No email provided'}</Text>
+            <Text style={styles.bodyText}>Account ID · {selected._id}</Text>
+            <Button styles={styles} secondary title="Close" disabled={busy} onPress={() => setSelected(null)} />
+          </View>}
+        </View>;
+      })}
       {data.total > data.limit && <>
         <Text style={styles.bodyText}>Page {page} of {Math.ceil(data.total / data.limit)}</Text>
         <Button styles={styles} secondary title="Previous page" disabled={disabled || page <= 1} onPress={() => setPage(value => value - 1)} />
