@@ -64,8 +64,8 @@ function AccountEmailScreen({ mode, initialEmail, initialNotice, changeMode, col
       const result = await requestAccountEmail(mode, email.trim());
       setNotice(verify ? verificationNotice(result.delivery)
         : result.delivery === 'server-log'
-          ? 'If that account exists, copy the reset code or link from the local API logs.'
-          : 'If that account exists, check your inbox and spam folder for reset instructions. Paste the code or link here.');
+          ? 'If an account uses that email, copy the reset code from the local API logs.'
+          : 'If an account uses that email, check your inbox and spam folder for a reset code.');
     } catch (err) {
       setRequestError([404, 405].includes(err.status) ? 'This account service is unavailable.' : err.message);
     } finally {
@@ -78,7 +78,7 @@ function AccountEmailScreen({ mode, initialEmail, initialNotice, changeMode, col
     const token = getAccountToken(tokenInput, verify ? 'verify-email' : 'reset-password');
     if (!token) {
       return setTokenError(verify ? 'Paste a Nextstep verification link or its token.'
-        : 'Paste the code or link from your Nextstep reset email.');
+        : 'Paste the complete reset code.');
     }
     if (!verify && password.length < 8) return setTokenError('Use at least 8 characters for your new password.');
     if (!verify && password !== confirmation) return setTokenError('Passwords do not match.');
@@ -110,7 +110,7 @@ function AccountEmailScreen({ mode, initialEmail, initialNotice, changeMode, col
       <Button styles={styles} disabled={Boolean(busy) || !hasApi} onPress={sendEmail}
         title={busy === 'sending' ? 'Sending email…' : verify ? 'Request verification link' : 'Email reset code'} />
       {!!notice && <Text accessibilityLiveRegion="polite" style={styles.bodyText}>{notice}</Text>}
-      <Field styles={styles} colors={colors} label={verify ? 'Verification link or token' : 'Reset code or link'}
+      <Field styles={styles} colors={colors} label={verify ? 'Verification link or token' : 'Reset code'}
         value={tokenInput} editable={!busy} autoComplete="off" autoCorrect={false} autoCapitalize="none" maxLength={2048}
         onChangeText={value => { setTokenInput(value); setTokenError(''); }} />
       {!verify && <>
