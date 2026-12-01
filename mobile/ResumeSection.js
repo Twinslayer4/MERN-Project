@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Platform, Pressable, Text, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import { Directory, File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
@@ -50,9 +50,11 @@ export function ResumeSection({ active, styles, colors, session, demo, disabled 
     setAction('choosing');
     setMessage('');
     setError('');
+    // Android grants access to the selected content URI. Expo Go's picker cache can be outside the app's scoped files.
+    const copyToCacheDirectory = Platform.OS !== 'android';
     let file;
     try {
-      const picked = await DocumentPicker.getDocumentAsync({ type: PDF_TYPE, copyToCacheDirectory: true });
+      const picked = await DocumentPicker.getDocumentAsync({ type: PDF_TYPE, copyToCacheDirectory });
       if (picked.canceled) return;
       const asset = picked.assets[0];
       file = new File(asset.uri);
@@ -83,7 +85,7 @@ export function ResumeSection({ active, styles, colors, session, demo, disabled 
       }
     } finally {
       try {
-        if (file?.exists) file.delete();
+        if (copyToCacheDirectory && file?.exists) file.delete();
       } catch {
         // The picker uses the app cache, which the OS can clear.
       }
