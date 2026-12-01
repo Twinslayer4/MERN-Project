@@ -42,6 +42,36 @@ const verificationNotice = delivery => delivery === 'server-log'
   ? 'This local server puts verification links in the Docker API logs. If your account needs verification, copy the latest link and paste it below.'
   : 'If your account needs verification, check your inbox and spam folder for a link.';
 
+function AuthButton({ styles, disabled, ...props }) {
+  return <Button {...props} styles={styles} disabled={disabled}
+    style={[styles.authSubmit, disabled && styles.authSubmitDisabled]} labelStyle={styles.authSubmitLabel} />;
+}
+
+function AuthLink({ styles, title, prefix, disabled, onPress, alignRight }) {
+  return (
+    <Pressable accessibilityRole="link" accessibilityState={{ disabled: Boolean(disabled) }}
+      disabled={disabled} onPress={onPress}
+      style={({ pressed }) => [styles.authLink, alignRight && styles.authForgotLink, (pressed || disabled) && styles.busy]}>
+      <Text style={styles.authLinkText}>{prefix}<Text style={styles.authLinkLabel}>{title}</Text></Text>
+    </Pressable>
+  );
+}
+
+function AuthField({ styles, ...props }) {
+  return <Field {...props} styles={styles} labelStyle={styles.authFieldLabel}
+    inputStyle={styles.authInput} focusStyle={styles.authInputFocused} />;
+}
+
+function AuthFeedback({ styles, error, children }) {
+  if (!children) return null;
+  return (
+    <View style={[styles.authFeedback, error ? styles.authError : styles.authNotice]}>
+      <Text accessibilityRole={error ? 'alert' : undefined} accessibilityLiveRegion="polite"
+        style={[styles.bodyText, error ? styles.authErrorText : styles.authNoticeText]}>{children}</Text>
+    </View>
+  );
+}
+
 function AccountEmailScreen({ mode, initialEmail, initialNotice, changeMode, colors, styles }) {
   const verify = mode === 'verify';
   const [email, setEmail] = useState(initialEmail);
@@ -97,38 +127,35 @@ function AccountEmailScreen({ mode, initialEmail, initialNotice, changeMode, col
   }
 
   return (
-    <View style={[styles.workspacePage, styles.card]}>
-      <Text style={styles.eyebrow}>ACCOUNT SECURITY</Text>
-      <Text accessibilityRole="header" style={styles.formTitle}>{verify ? 'Verify your email.' : 'Forgot password?'}</Text>
-      <Text style={styles.bodyText}>{verify
+    <View style={[styles.card, styles.authCard]}>
+      <Text style={styles.authEyebrow}>Account security</Text>
+      <Text accessibilityRole="header" style={styles.authTitle}>{verify ? 'Verify your email.' : 'Forgot password?'}</Text>
+      <Text style={styles.authDescription}>{verify
         ? 'Request a link for your account, then paste it below to verify here.'
         : 'Request a reset code by email and paste it here to choose a new password.'}</Text>
-      <Field styles={styles} colors={colors} label="Email address" value={email} editable={!busy}
+      <AuthField styles={styles} colors={colors} label="Email address" value={email} editable={!busy}
         autoComplete="email" keyboardType="email-address" autoCapitalize="none" placeholder="you@example.com"
         onChangeText={value => { setEmail(value); setNotice(''); setRequestError(''); }} />
-      {!!requestError && <Text accessibilityRole="alert" style={styles.error}>{requestError}</Text>}
-      <Button styles={styles} style={!verify && styles.recoverySubmit} labelStyle={!verify && styles.recoverySubmitLabel}
-        disabled={Boolean(busy) || !hasApi} onPress={sendEmail}
-        title={busy === 'sending' ? 'Sending email…' : verify ? 'Request verification link' : 'Email reset code'} />
-      {!!notice && <Text accessibilityLiveRegion="polite" style={styles.bodyText}>{notice}</Text>}
-      <Field styles={styles} colors={colors} label={verify ? 'Verification link or token' : 'Reset code'}
+      <AuthFeedback styles={styles} error>{requestError}</AuthFeedback>
+      <AuthButton styles={styles} disabled={Boolean(busy) || !hasApi} onPress={sendEmail}
+        title={busy === 'sending' ? 'Sending email…' : verify ? 'Resend verification email' : 'Email reset code'} />
+      <AuthFeedback styles={styles}>{notice}</AuthFeedback>
+      <AuthField styles={styles} colors={colors} label={verify ? 'Verification link or token' : 'Reset code'}
         value={tokenInput} editable={!busy} autoComplete="off" autoCorrect={false} autoCapitalize="none" maxLength={2048}
         onChangeText={value => { setTokenInput(value); setTokenError(''); }} />
       {!verify && <>
-        <Field styles={styles} colors={colors} label="New password" password autoComplete="new-password"
+        <AuthField styles={styles} colors={colors} label="New password" password autoComplete="new-password"
           value={password} editable={!busy} autoCapitalize="none" maxLength={72}
           onChangeText={value => { setPassword(value); setTokenError(''); }} />
-        <Field styles={styles} colors={colors} label="Confirm password" password autoComplete="new-password"
+        <AuthField styles={styles} colors={colors} label="Confirm password" password autoComplete="new-password"
           value={confirmation} editable={!busy} autoCapitalize="none" maxLength={72}
           onChangeText={value => { setConfirmation(value); setTokenError(''); }} />
+        <Text style={styles.authFieldHint}>Use at least 8 characters.</Text>
       </>}
-      {!!tokenError && <Text accessibilityRole="alert" style={styles.error}>{tokenError}</Text>}
-      <Button styles={styles} style={!verify && styles.recoverySubmit} labelStyle={!verify && styles.recoverySubmitLabel}
-        disabled={Boolean(busy) || !hasApi || !tokenInput.trim() || (!verify && (!password || !confirmation))}
+      <AuthFeedback styles={styles} error>{tokenError}</AuthFeedback>
+      <AuthButton styles={styles} disabled={Boolean(busy) || !hasApi || !tokenInput.trim() || (!verify && (!password || !confirmation))}
         onPress={submitToken} title={busy === 'submitting' ? (verify ? 'Verifying…' : 'Resetting…') : (verify ? 'Verify email' : 'Reset password')} />
-      <Button styles={styles} secondary={verify} style={!verify && styles.recoveryBack}
-        labelStyle={!verify && styles.recoveryLinkLabel} disabled={Boolean(busy)}
-        onPress={() => changeMode('login')} title="← Back to login" />
+      <AuthLink styles={styles} disabled={Boolean(busy)} onPress={() => changeMode('login')} title="← Back to login" />
     </View>
   );
 }
@@ -139,7 +166,7 @@ function AuthScreen({ mode, changeMode, colors, styles, onSession, onPreview, in
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const field = (key, label, props = {}) => (
-    <Field colors={colors} styles={styles} label={label} value={form[key]} editable={!busy}
+    <AuthField colors={colors} styles={styles} label={label} value={form[key]} editable={!busy}
       onChangeText={value => setForm(current => ({ ...current, [key]: value }))} {...props} />
   );
 
@@ -175,32 +202,30 @@ function AuthScreen({ mode, changeMode, colors, styles, onSession, onPreview, in
 
   return (
     <>
-      <View style={styles.card}>
-        <Text style={styles.eyebrow}>{registering ? 'GET STARTED' : 'WELCOME BACK'}</Text>
-        <Text accessibilityRole="header" style={styles.formTitle}>{registering ? 'Build your next step.' : 'Pick up where you left off.'}</Text>
-        <Text style={styles.bodyText}>{registering ? 'Create your account and keep your job search organized in one place.'
+      <View style={[styles.card, styles.authCard]}>
+        <Text style={styles.authEyebrow}>{registering ? 'Get started' : 'Welcome back'}</Text>
+        <Text accessibilityRole="header" style={styles.authTitle}>{registering ? 'Build your next step.' : 'Pick up where you left off.'}</Text>
+        <Text style={styles.authDescription}>{registering ? 'Create your account and keep your job search organized in one place.'
           : 'Sign in to see your applications and keep moving forward.'}</Text>
-        {!!initialNotice && <Text accessibilityLiveRegion="polite" style={styles.bodyText}>{initialNotice}</Text>}
-        {registering && (
-          <View style={styles.row}>
-            <View style={styles.column}>{field('firstName', 'First name', { autoComplete: 'given-name', placeholder: 'Jamie' })}</View>
-            <View style={styles.column}>{field('lastName', 'Last name', { autoComplete: 'family-name', placeholder: 'Rivera' })}</View>
-          </View>
-        )}
-        {field('login', 'Username', { autoComplete: 'username', autoCapitalize: 'none', autoCorrect: false, placeholder: 'Your username' })}
+        <AuthFeedback styles={styles}>{initialNotice}</AuthFeedback>
+        {registering && <>
+          {field('firstName', 'First name', { autoComplete: 'given-name', placeholder: 'First name' })}
+          {field('lastName', 'Last name', { autoComplete: 'family-name', placeholder: 'Last name' })}
+        </>}
+        {field('login', 'Username', { autoComplete: 'username', autoCapitalize: 'none', autoCorrect: false,
+          placeholder: registering ? 'Choose a username' : 'Enter your username' })}
         {registering && field('email', 'Email', { autoComplete: 'email', autoCapitalize: 'none', keyboardType: 'email-address', placeholder: 'you@example.com' })}
-        {field('password', 'Password', { password: true, autoComplete: registering ? 'new-password' : 'current-password', autoCapitalize: 'none', placeholder: 'Your password' })}
-        {!registering && hasApi && <Pressable disabled={busy} accessibilityRole="button" style={styles.switch}
-          onPress={() => changeMode('forgot')}><Text style={[styles.link, styles.recoveryLinkLabel]}>Forgot password?</Text></Pressable>}
-        {!!error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>{error}</Text>}
-        <Button styles={styles} disabled={busy} onPress={submit}
-          title={busy ? (registering ? 'Creating account…' : 'Signing in…') : (registering ? 'Create your account ↗' : 'Sign in to your workspace ↗')} />
-        <Pressable disabled={busy} accessibilityRole="button" style={styles.switch}
-          onPress={() => changeMode(registering ? 'login' : 'register')}>
-          <Text style={styles.link}>{registering ? 'Already have an account? Sign in' : 'Don’t have an account? Create one'}</Text>
-        </Pressable>
-        {!registering && hasApi && <Pressable disabled={busy} accessibilityRole="button" style={styles.switch}
-          onPress={() => changeMode('verify')}><Text style={styles.link}>Need to verify your email?</Text></Pressable>}
+        {field('password', 'Password', { password: true, autoComplete: registering ? 'new-password' : 'current-password',
+          autoCapitalize: 'none', placeholder: registering ? 'Create a password' : 'Enter your password' })}
+        {!registering && hasApi && <AuthLink styles={styles} alignRight disabled={busy}
+          onPress={() => changeMode('forgot')} title="Forgot password?" />}
+        <AuthFeedback styles={styles} error>{error}</AuthFeedback>
+        <AuthButton styles={styles} disabled={busy} onPress={submit}
+          title={busy ? (registering ? 'Creating account…' : 'Logging in…') : (registering ? 'Create your account ↗' : 'Sign in to your workspace ↗')} />
+        <AuthLink styles={styles} disabled={busy} onPress={() => changeMode(registering ? 'login' : 'register')}
+          prefix={registering ? 'Already have an account? ' : 'Don’t have an account? '} title={registering ? 'Sign in' : 'Create one'} />
+        {!registering && hasApi && <AuthLink styles={styles} disabled={busy}
+          onPress={() => changeMode('verify')} title="Need to verify your email?" />}
       </View>
       {!hasApi && (
         <View style={styles.preview}>
